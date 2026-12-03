@@ -1,0 +1,1960 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Morse practice</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+  :root {
+    --bg: #DCE3E9;
+    --ink: #162033;
+    --paper: #F7F8F3;
+    --blue: #2D46D6;
+    --blue-dark: #2236B0;
+    --green: #1B8A57;
+    --red: #CF3A2C;
+    --amber: #C48A10;
+    --muted: #556176;
+    --line: #BAC4CF;
+    --display: "Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+    --body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    font-family: var(--body);
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font: inherit; color: inherit; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 20px 18px calc(56px + env(safe-area-inset-bottom)); }
+
+  /* header + modes */
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; margin-bottom: 8px; }
+  h1 { font-family: var(--display); font-weight: 800; font-size: 1.35rem; margin: 0; letter-spacing: -0.01em; }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    border: 0; background: transparent; padding: 8px 12px; border-radius: 6px; cursor: pointer;
+    font-weight: 700; color: var(--muted);
+  }
+  .tab:hover:not(:disabled) { color: var(--ink); background: rgba(22,32,51,.06); }
+  .tab[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .tab:disabled { opacity: .5; cursor: not-allowed; }
+  .lock-note { font-size: .85rem; color: var(--muted); margin: 0 0 4px; text-align: right; }
+
+  /* stage */
+  .stage { text-align: center; padding: 18px 0 8px; }
+  .glyph {
+    font-family: var(--display); font-weight: 800; line-height: .95;
+    font-size: clamp(7rem, 26vw, 12rem); letter-spacing: -0.03em;
+    transition: color .15s;
+  }
+  .stage.right .glyph { color: var(--green); }
+  .stage.wrong .glyph { color: var(--red); }
+
+  /* the paper tape */
+  .tape {
+    --u: clamp(10px, 3.2vw, 22px);
+    position: relative; height: 112px; margin: 6px auto 0; max-width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(circle at 11px 8px, var(--bg) 3px, transparent 3.6px) top left / 22px 16px repeat-x,
+      radial-gradient(circle at 11px 8px, var(--bg) 3px, transparent 3.6px) bottom left / 22px 16px repeat-x,
+      var(--paper);
+    border-radius: 3px;
+    box-shadow: 0 1px 0 rgba(22,32,51,.12);
+  }
+  .tape.right { box-shadow: 0 0 0 3px var(--green); }
+  .tape.wrong { box-shadow: 0 0 0 3px var(--red); animation: nudge .28s; }
+  .marks { display: inline-flex; align-items: center; gap: calc(var(--u) * .75); min-height: var(--u); }
+  .dot, .dash { display: inline-block; height: var(--u); background: var(--ink); }
+  .dot { width: var(--u); border-radius: 50%; }
+  .dash { width: calc(var(--u) * 3); border-radius: var(--u); }
+  .tape.right .dot, .tape.right .dash { background: var(--green); }
+  .tape.wrong .dot, .tape.wrong .dash { background: var(--red); }
+  .pop { animation: pop .12s ease-out; }
+  .caret { display: inline-block; width: 3px; height: calc(var(--u) * 1.8); background: var(--blue); margin-left: calc(var(--u) * .5); animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  @keyframes nudge { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .reveal { margin: 14px 0 0; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; min-height: 28px; }
+  .reveal .marks { --u: 11px; }
+  .reveal .dot, .reveal .dash { background: var(--ink); }
+  .note { margin: 14px auto 0; min-height: 28px; color: var(--muted); max-width: 46ch; }
+
+  /* controls */
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px auto 0; max-width: 460px; }
+  .keybtn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 16px 10px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper);
+    cursor: pointer; font-weight: 700; font-size: 1.05rem;
+  }
+  .keybtn:active:not(:disabled) { background: var(--ink); color: var(--paper); }
+  .keybtn:active:not(:disabled) .dot, .keybtn:active:not(:disabled) .dash { background: var(--paper); }
+  .keybtn .dot, .keybtn .dash { --u: 10px; }
+  .keybtn:disabled { opacity: .45; cursor: default; }
+  kbd {
+    font-family: var(--body); font-weight: 700; font-size: .85rem; min-width: 1.8em; text-align: center;
+    padding: 1px 7px; border: 1.5px solid currentColor; border-radius: 5px; opacity: .8;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+  .btn {
+    padding: 10px 18px; border-radius: 8px; border: 2px solid var(--ink); background: transparent;
+    cursor: pointer; font-weight: 700;
+  }
+  .btn:hover:not(:disabled) { background: rgba(22,32,51,.07); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; min-width: 120px; }
+  .btn.primary:hover:not(:disabled) { background: var(--blue-dark); border-color: var(--blue-dark); }
+  .btn.danger { border-color: var(--red); color: var(--red); }
+  .btn.danger.armed { background: var(--red); color: #fff; }
+  .hint { margin: 14px 0 0; color: var(--muted); font-size: .92rem; }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+  .empty { padding: 36px 0 12px; }
+  .empty h2 { font-family: var(--display); font-size: 1.6rem; margin: 0 0 6px; }
+  .empty p { margin: 0 auto 18px; max-width: 42ch; color: var(--muted); }
+
+  /* level / mode panel */
+  section.panel { margin-top: 30px; padding-top: 22px; border-top: 2px solid var(--line); }
+  h2.sec { font-family: var(--display); font-size: 1.15rem; margin: 0 0 4px; }
+  .sub { margin: 0 0 12px; color: var(--muted); }
+  .pool { font-family: var(--display); font-weight: 700; font-size: 1.3rem; letter-spacing: .12em; word-break: break-all; }
+  .pool b { color: var(--blue); }
+  .pips { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 12px 0 8px; max-width: 420px; }
+  .pip { height: 14px; border-radius: 3px; background: transparent; border: 1.5px solid var(--line); }
+  .pip.ok { background: var(--green); border-color: var(--green); }
+  .pip.miss { background: var(--red); border-color: var(--red); }
+  .pip.goal { border-color: var(--ink); }
+
+  /* progress grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; margin-top: 12px; }
+  .tile {
+    position: relative; overflow: hidden; background: var(--paper); border-radius: 6px; padding: 8px 6px 12px;
+    text-align: center; border: 2px solid transparent;
+  }
+  .tile .c { font-family: var(--display); font-weight: 800; font-size: 1.5rem; line-height: 1.1; }
+  .tile .p { height: 12px; display: flex; justify-content: center; align-items: center; margin-top: 2px; }
+  .tile .marks { --u: 5px; gap: 3px; }
+  .tile .pct { font-size: .78rem; color: var(--muted); }
+  .tile .bar { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--green); }
+  .tile.locked { background: transparent; border: 2px dashed var(--line); color: var(--muted); }
+  .tile.locked .c { opacity: .55; }
+  .tile.newest { border-color: var(--blue); }
+  .tile.mid .bar { background: var(--amber); }
+  .tile.low .bar { background: var(--red); }
+  .totals { margin: 14px 0 0; color: var(--muted); }
+
+  /* settings */
+  details { margin-top: 30px; padding-top: 18px; border-top: 2px solid var(--line); }
+  summary { cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 1.15rem; }
+  .settings { display: grid; gap: 14px; margin-top: 16px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .row .label { min-width: 150px; font-weight: 700; }
+  .row .help { color: var(--muted); font-size: .9rem; flex-basis: 100%; margin: -6px 0 0; }
+  .keycap { min-width: 92px; }
+  label.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--blue); }
+
+  [hidden] { display: none !important; }
+  .wk { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 6px 0; }
+  .wkname { min-width: 92px; font-weight: 700; }
+  .tile .pct.sm { font-size: .64rem; line-height: 1.2; }
+  .grid.wide { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .glyph.ph { opacity: .3; }
+  /* games */
+  .toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 11px 18px; border-radius: 8px; font-weight: 700; max-width: 90vw; text-align: center; z-index: 30; box-shadow: 0 6px 20px rgba(22,32,51,.3); }
+  .stage.games { text-align: left; padding-top: 10px; }
+  .lvl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; align-items: center; background: var(--paper); border-radius: 10px; padding: 14px 18px; margin: 10px 0 4px; }
+  .lvlv { font-family: var(--display); font-weight: 800; font-size: 1.6rem; line-height: 1.1; }
+  .lvlt { color: var(--muted); }
+  .lvl .gbar { max-width: none; margin: 0 0 4px; }
+  .qs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+  .qs li { background: var(--paper); border-radius: 8px; padding: 10px 14px; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
+  .qs li.done { opacity: .6; }
+  .qs .qt { font-weight: 700; }
+  .qs .qx { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+  .qs .gbar { grid-column: 1 / -1; height: 6px; margin: 4px 0 0; max-width: none; }
+  .gcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 10px; }
+  .gcard { background: var(--paper); border-radius: 10px; padding: 16px 18px; }
+  .gcard h3 { font-family: var(--display); font-size: 1.3rem; margin: 0 0 6px; }
+  .gcard p { margin: 0 0 8px; }
+  .gtime { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .gtimefill { height: 100%; width: 100%; background: var(--blue); }
+  .gstats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin: 10px 0 0; font-size: 1.05rem; }
+  .gstats b { font-family: var(--display); font-size: 1.3rem; }
+  .gstats i { font-style: normal; color: var(--blue); font-weight: 700; }
+  .heart { color: var(--red); font-size: 1.4rem; margin-right: 3px; }
+  .heart.off { color: var(--line); }
+  .gglyph { text-align: center; font-family: var(--display); font-weight: 800; line-height: 1; font-size: clamp(7rem, 26vw, 11rem); padding: 22px 0 6px; letter-spacing: -0.03em; }
+  .gglyph.ph { opacity: .22; }
+  .gglyph.ok { color: var(--green); }
+  .gglyph.bad { color: var(--red); }
+  .gmsg { text-align: center; min-height: 1.6em; margin: 4px 0 0; font-weight: 700; color: var(--muted); }
+  /* stats */
+  .stage.stats { text-align: left; padding-top: 10px; }
+  .stsec { margin-top: 32px; padding-top: 22px; border-top: 2px solid var(--line); }
+  .stsec:first-of-type { margin-top: 18px; border-top: 0; padding-top: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .card { background: var(--paper); border-radius: 8px; padding: 12px 14px; }
+  .card .v { font-family: var(--display); font-weight: 800; font-size: 1.55rem; line-height: 1.15; }
+  .card .l { color: var(--muted); font-size: .88rem; }
+  .gbar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin: 8px 0 6px; max-width: 460px; }
+  .gfill { height: 100%; background: var(--green); }
+  .heat { display: grid; grid-template-rows: repeat(7, 15px); grid-auto-flow: column; grid-auto-columns: 15px; gap: 3px; overflow-x: auto; padding: 4px 0; }
+  .hm { border-radius: 3px; background: var(--line); opacity: .55; }
+  .hm.l1 { background: #9DB0F2; opacity: 1; }
+  .hm.l2 { background: #5C74E6; opacity: 1; }
+  .hm.l3 { background: var(--blue); opacity: 1; }
+  .hm.future { background: transparent; }
+  .tblwrap { overflow-x: auto; margin-top: 8px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .tbl th { text-align: left; color: var(--muted); font-weight: 400; font-size: .85rem; }
+  .tbl th, .tbl td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .tbl td.ch { font-family: var(--display); font-weight: 800; font-size: 1.1rem; }
+  .pair { display: inline-flex; gap: 6px; align-items: baseline; background: var(--paper); border-radius: 6px; padding: 6px 10px; margin: 0 8px 8px 0; font-family: var(--display); font-weight: 800; }
+  .pair i { font-family: var(--body); font-style: normal; font-weight: 400; color: var(--muted); font-size: .85rem; }
+  .spark { width: 100%; max-width: 440px; height: auto; display: block; margin: 10px 0 4px; }
+  .tbar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 120px; }
+  .tfill { height: 100%; background: var(--blue); }
+  textarea.paste { width: 100%; max-width: 520px; font: inherit; padding: 8px; border: 2px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+  .note-line { margin: 10px 0 0; font-weight: 700; }
+  .tape.group { height: auto; min-height: 112px; padding: 30px 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 12px; justify-items: center; --u: clamp(8px, 2.6vw, 14px); }
+  @media (min-width: 720px) { .tape.group { grid-template-columns: repeat(4, 1fr); --u: 9px; } }
+  .gc { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; transition: background .08s; }
+  .gc.now { background: rgba(45, 70, 214, .18); }
+  .gc .cl { font-family: var(--display); font-weight: 800; font-size: 1.05rem; color: var(--muted); line-height: 1; }
+  .slots { display: flex; justify-content: center; gap: .22em; font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 14vw, 6rem); line-height: 1.05; }
+  .slot { min-width: 1.05em; border-bottom: .07em solid var(--line); transition: color .15s; }
+  .slot.ok { color: var(--green); }
+  .slot.bad { color: var(--red); }
+  .pad { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; margin: 16px auto 0; max-width: 520px; }
+  .padkey {
+    height: 46px; border: 2px solid var(--ink); border-radius: 8px; background: var(--paper); cursor: pointer;
+    font-family: var(--display); font-weight: 800; font-size: 1.15rem; padding: 0;
+  }
+  .padkey:active:not(:disabled) { background: var(--ink); color: var(--paper); }
+  .padkey:disabled { opacity: .4; cursor: default; }
+  .heard { font-family: var(--display); font-weight: 800; font-size: 3.2rem; line-height: 1; min-width: 1ch; }
+  .tape.right .heard { color: var(--green); }
+  .tape.wrong .heard { color: var(--red); }
+  .tabs { flex-wrap: wrap; }
+
+  /* copy practice */
+  .stage.copy { text-align: left; padding-top: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 8px; }
+  .chip {
+    min-width: 42px; padding: 6px 8px; border: 2px solid var(--line); border-radius: 6px; background: transparent;
+    font-family: var(--display); font-weight: 800; font-size: 1.05rem; cursor: pointer; color: var(--muted);
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .minis { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .btn.small { padding: 5px 12px; font-size: .9rem; }
+  .crow { display: grid; grid-template-columns: minmax(150px, 210px) 1fr 84px; align-items: center; gap: 12px; margin: 14px 0; }
+  .crow .lab { font-weight: 700; }
+  .crow output { font-weight: 700; text-align: right; }
+  input[type=range] { width: 100%; accent-color: var(--blue); }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .segbtn { padding: 7px 14px; border: 2px solid var(--ink); border-radius: 6px; background: transparent; font-weight: 700; cursor: pointer; }
+  .segbtn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .est { color: var(--muted); margin: 14px 0 18px; }
+  .runbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .runfill { height: 100%; width: 0; background: var(--blue); }
+  .runinfo { margin: 10px 0 12px; font-weight: 700; min-height: 1.5em; }
+  .sheet { background: var(--paper); border-radius: 3px; padding: 18px 22px; min-height: 120px; max-height: 210px; overflow-y: auto; box-shadow: 0 1px 0 rgba(22,32,51,.12); }
+  .typed { font-family: var(--display); font-weight: 800; font-size: clamp(1.6rem, 6vw, 2.4rem); letter-spacing: .12em; line-height: 1.5; word-break: break-all; }
+  .typed .g { display: inline-block; margin-right: .8em; }
+  .typed .caret { --u: .55em; margin-left: .1em; vertical-align: middle; }
+  .rsum { font-size: 1.15rem; margin: 6px 0 4px; }
+  .rgrid { display: flex; flex-wrap: wrap; gap: 12px 16px; margin: 14px 0 6px; }
+  .rblock { display: flex; gap: 4px; background: var(--paper); padding: 6px 10px; border-radius: 5px; }
+  .cell { display: flex; flex-direction: column; align-items: center; min-width: 1.5em; font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-height: 1.35; }
+  .cell i { font-style: normal; border-top: 2px solid var(--line); width: 100%; text-align: center; }
+  .cell.ok i { color: var(--green); }
+  .cell.bad i { color: var(--red); }
+  .cell.extra b, .cell.extra i { color: var(--amber); }
+  @media (max-width: 560px) {
+    .crow { grid-template-columns: 1fr 84px; }
+    .crow .lab { grid-column: 1 / -1; }
+  }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<noscript><p style="padding:16px;background:#CF3A2C;color:#fff;margin:0">JavaScript is turned off or blocked, so this page cannot run. Open the file in a desktop browser such as Chrome, Firefox, Edge or Safari.</p></noscript>
+<div class="wrap">
+  <header>
+    <h1>Morse practice</h1>
+    <nav class="tabs" id="tabs" aria-label="Practice mode"></nav>
+  </header>
+  <p class="lock-note" id="lockNote"></p>
+
+  <main>
+    <div class="stage" id="stage"></div>
+    <section class="panel" id="level" aria-label="Level"></section>
+    <section class="panel" id="progress" aria-label="Progress"></section>
+  </main>
+
+  <details id="settingsBox">
+    <summary>Settings</summary>
+    <div class="settings" id="settings"></div>
+  </details>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="sr" id="live" aria-live="polite"></div>
+</div>
+
+<script>
+window.addEventListener('error', function (e) {
+  var b = document.createElement('p');
+  b.style.cssText = 'padding:12px 16px;background:#CF3A2C;color:#fff;margin:0;font:14px sans-serif';
+  b.textContent = 'Something went wrong: ' + e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '') + '. Please send this message back.';
+  document.body.insertBefore(b, document.body.firstChild);
+});
+/* ---------- data ---------- */
+const REV = {};   // morse pattern -> character, filled in below
+const MORSE = {
+  A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',
+  K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',
+  U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',
+  '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-',
+  '5':'.....','6':'-....','7':'--...','8':'---..','9':'----.'
+};
+// Koch order (letters only), then the digits in Koch order
+Object.keys(MORSE).forEach(k => { REV[MORSE[k]] = k; });
+const LETTER_ORDER = 'KMRSUAPTLOWINJEFYVGQZHBCDX'.split('');
+const NUMBER_ORDER = '0593842716'.split('');
+const WINDOW = 20;       // attempts considered for unlocking
+const NEEDED = 18;       // 18 of 20 = 90%
+const MAX_SYMBOLS = 7;
+const KEY = 'morse-trainer-v1';
+
+/* ---------- storage (works as an artifact, or saved to a normal page) ---------- */
+const store = {
+  async get(k) {
+    if (window.storage) {
+      try { const r = await window.storage.get(k); return r ? r.value : null; } catch (e) { return null; }
+    }
+    try { return window['local' + 'Storage'].getItem(k); } catch (e) { return null; }
+  },
+  async set(k, v) {
+    if (window.storage) { try { await window.storage.set(k, v); } catch (e) {} return; }
+    try { window['local' + 'Storage'].setItem(k, v); } catch (e) {}
+  },
+  async del(k) {
+    if (window.storage) { try { await window.storage.delete(k); } catch (e) {} return; }
+    try { window['local' + 'Storage'].removeItem(k); } catch (e) {}
+  }
+};
+
+/* ---------- state ---------- */
+const defaults = () => ({
+  unlocked: 2,
+  introduced: [],
+  stats: {},
+  window: [],
+  lettersDone: false,
+  totals: { attempts: 0, correct: 0 },
+  copy: { size: 5, minutes: 1, charWpm: 20, effWpm: 12, paced: false, off: [] },
+  games: { xp: 0, best: { sprint: 0, combo: 0, ladder: 0 }, plays: { sprint: 0, ladder: 0 }, log: [], quests: null },
+  hist: { sessions: [], days: {}, rt: { type: {}, listen: {}, read: {} }, conf: { type: {}, listen: {}, read: {}, copy: {} }, copy: [], unlocks: [], done: {} },
+  L: { unlocked: 2, introduced: [], stats: {}, window: [], lettersDone: false },   // the listening track
+  R: { unlocked: 2, introduced: [], stats: {}, window: [], lettersDone: false },   // the reading track
+  settings: { dot: 'j', dash: 'k', enter: 'Enter', replay: 'Space', skill: 'both', keypad: null, readSound: true, readGroups: true, groupNumbers: false, goalMin: 10, gameNumbers: false, gameUnlocked: false, listenWpm: 15, sound: true, numbers: false }
+});
+let S = defaults();
+let mode = 'learn';          // learn | weak | free
+let phase = 'input';         // input | right | wrong | intro | empty
+let cur = null, last = null, typed = '', lastAction = '';
+let kind = 'type', lastKind = 'type';
+let roundStart = Date.now();   // when the current question appeared, for response times
+const SKILLS = ['type', 'listen', 'read'];   // type the morse | hear it | see it
+const KIND_OF_MODE = { learn: 'type', listen: 'listen', read: 'read' };
+const isLearnMode = () => Object.prototype.hasOwnProperty.call(KIND_OF_MODE, mode);
+const isRecv = () => kind === 'listen' || kind === 'read';
+const isGroup = () => kind === 'read' && typeof cur === 'string' && cur.length > 1;   // a group-of-4 round
+const GROUP = 4;
+const groupsOn = () => S.R.lettersDone && S.settings.readGroups;
+const groupPool = () => LETTER_ORDER.concat(S.settings.groupNumbers ? NUMBER_ORDER : []);   // rounds where you type a letter   // what the current round is: typing the morse, or listening
+let rebindNote = '';
+let rebinding = null, resetArmed = false, timer = null, resetTimer = null;
+
+const seq = () => LETTER_ORDER.concat(S.settings.numbers ? NUMBER_ORDER : []);
+// Typing (sending) and listening each have their own progress. sk() is the one in use.
+const sk = () => mode === 'read' ? S.R : (mode === 'listen' || mode === 'copy') ? S.L : S;
+const pool = () => seq().slice(0, Math.min(sk().unlocked, seq().length));
+const copyPool = () => seq().slice(0, Math.min(Math.max(S.unlocked, S.L.unlocked, S.R.unlocked), seq().length));
+const copyUnlocked = () => S.lettersDone || S.L.lettersDone || S.R.lettersDone;
+const sum = a => a.reduce((x, y) => x + y, 0);
+const missRate = c => { const s = sk().stats[c]; return s && s.r.length ? 1 - sum(s.r) / s.r.length : 0; };
+const skillObj = k => k === 'listen' ? S.L : k === 'read' ? S.R : S;
+const poolFor = k => seq().slice(0, Math.min(skillObj(k).unlocked, seq().length));
+const missFor = (k, c) => { const s = skillObj(k).stats[c]; return s && s.r.length ? 1 - sum(s.r) / s.r.length : 0; };
+// Which skills Weak letters / Free practice draw from
+function activeSkills() {
+  let ks = SKILLS.slice();
+  const pick = S.settings.skill;
+  if (SKILLS.includes(pick)) ks = [pick];
+  return ks;
+}
+const keyLabel = k => k === ' ' ? 'Space' : k.toUpperCase();
+const CODE_NAMES = { Enter: 'Enter', NumpadEnter: 'Numpad Enter', Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift' };
+const codeLabel = c => CODE_NAMES[c] || c.replace(/^Key|^Digit/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+const EK = () => codeLabel(S.settings.enter);
+const RK = () => codeLabel(S.settings.replay);
+const kbFocus = t => { try { return !!(t && t.matches && t.matches('button:focus-visible')); } catch (e) { return false; } };
+const coarsePointer = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
+const padOn = () => (S.settings.keypad === null || S.settings.keypad === undefined) ? coarsePointer() : !!S.settings.keypad;
+const padHTML = off => '<div class="pad" role="group" aria-label="Keypad">' +
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat((S.settings.numbers || (mode === 'read' && isGroup() && S.settings.groupNumbers) || (mode === 'games' && S.settings.gameNumbers)) ? NUMBER_ORDER.slice().sort() : []).map(ch =>
+    `<button class="padkey" data-action="pad" data-ch="${ch}" ${off ? 'disabled' : ''}>${ch}</button>`).join('') + '</div>';
+const isEnterKey = e => e.code === S.settings.enter || (S.settings.enter === 'Enter' && e.code === 'NumpadEnter');
+const words = p => p.split('').map(s => s === '.' ? 'dot' : 'dash').join(' ');
+const marks = (p, extraLast) => '<span class="marks">' + p.split('').map((s, i) =>
+  `<span class="${s === '.' ? 'dot' : 'dash'}${extraLast && i === p.length - 1 ? ' pop' : ''}"></span>`).join('') + '</span>';
+
+function save() { store.set(KEY, JSON.stringify(S)); }
+
+function mergeSaved(d) {
+  const base = defaults();
+  const o = Object.assign({}, base, d);
+  // Merge saved data over the defaults, so settings added in newer versions get their default values.
+  o.settings = Object.assign({}, base.settings, d.settings);
+  o.totals = Object.assign({}, base.totals, d.totals);
+  o.copy = Object.assign({}, base.copy, d.copy);
+  if (!Array.isArray(o.copy.off)) o.copy.off = [];
+  o.L = Object.assign({}, base.L, d.L);
+  o.R = Object.assign({}, base.R, d.R);
+  if (!(o.settings.listenWpm >= 10 && o.settings.listenWpm <= 40)) o.settings.listenWpm = base.settings.listenWpm;
+  if (typeof o.settings.enter !== 'string') o.settings.enter = base.settings.enter;
+  if (typeof o.settings.replay !== 'string') o.settings.replay = base.settings.replay;
+  if (!['both', 'type', 'listen', 'read'].includes(o.settings.skill)) o.settings.skill = 'both';
+  if (!(o.settings.goalMin > 0)) o.settings.goalMin = 10;
+  const gd = d.games || {};
+  o.games = Object.assign({}, base.games, gd);
+  o.games.best = Object.assign({}, base.games.best, gd.best);
+  o.games.plays = Object.assign({}, base.games.plays, gd.plays);
+  if (!Array.isArray(o.games.log)) o.games.log = [];
+  if (!(o.games.xp >= 0)) o.games.xp = 0;
+  if (!o.games.quests || typeof o.games.quests !== 'object' || !Array.isArray(o.games.quests.list)) o.games.quests = null;
+  const h = d.hist || {};
+  o.hist = Object.assign({}, base.hist, h);
+  ['sessions', 'copy', 'unlocks'].forEach(k => { if (!Array.isArray(o.hist[k])) o.hist[k] = []; });
+  if (!o.hist.days || typeof o.hist.days !== 'object') o.hist.days = {};
+  if (!o.hist.done || typeof o.hist.done !== 'object') o.hist.done = {};
+  o.hist.rt = Object.assign({}, base.hist.rt, h.rt);
+  SKILLS.forEach(k => { if (!o.hist.rt[k]) o.hist.rt[k] = {}; });
+  o.hist.conf = Object.assign({}, base.hist.conf, h.conf);
+  ['type', 'listen', 'read', 'copy'].forEach(k => { if (!o.hist.conf[k]) o.hist.conf[k] = {}; });
+  return o;
+}
+async function load() {
+  const raw = await store.get(KEY);
+  if (!raw) return;
+  try { S = mergeSaved(JSON.parse(raw)); } catch (e) { S = defaults(); }
+}
+
+/* ---------- audio ---------- */
+let ac = null;
+function ctx() {
+  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ac = new C(); }
+  if (ac.state !== 'running') { try { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  return ac;
+}
+// iOS only allows sound after a tap. Start the audio engine on the first touch or key press,
+// and ask Safari to play even when the ringer switch is on silent.
+let audioReady = false;
+function unlockAudio() {
+  if (audioReady) return;
+  const c = ctx(); if (!c) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try { const src = c.createBufferSource(); src.buffer = c.createBuffer(1, 1, 22050); src.connect(c.destination); src.start(0); } catch (e) {}
+  if (c.state === 'running') audioReady = true;
+}
+['touchstart', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+function beepAbs(t, ms, dest) {
+  if (!isFinite(t) || !isFinite(ms) || ms <= 0) return;
+  const c = ac, d = ms / 1000;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'sine'; o.frequency.value = 620;
+  const ramp = Math.min(0.008, d / 3);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.25, t + ramp);
+  g.gain.setValueAtTime(0.25, t + d - ramp);
+  g.gain.linearRampToValueAtTime(0, t + d);
+  o.connect(g); g.connect(dest);
+  o.start(t); o.stop(t + d + 0.02);
+}
+function toneAt(offset, ms) {
+  const c = ctx(); if (!c) return;
+  beepAbs(c.currentTime + offset, ms, c.destination);
+}
+function keyBeep(sym) { if (S.settings.sound) toneAt(0, sym === '.' ? 70 : 210); }
+function playPattern(p) {   // plays even if key beeps are muted
+  const unit = 1200 / (Number(S.settings.listenWpm) || 15); let t = 0.05;
+  p.split('').forEach(s => {
+    const len = s === '.' ? unit : unit * 3;
+    toneAt(t, len);
+    t += (len + unit) / 1000;
+  });
+}
+
+/* ---------- practice flow ---------- */
+function weightedPick(list, wf) {
+  const ws = list.map(wf), total = sum(ws);
+  let r = Math.random() * total;
+  for (let i = 0; i < list.length; i++) { r -= ws[i]; if (r <= 0) return list[i]; }
+  return list[list.length - 1];
+}
+// Every {skill, character} pair that can come up in the current mode
+function roundItems() {
+  if (mode === 'learn') return poolFor('type').map(c => ({ k: 'type', c }));
+  if (mode === 'listen') return poolFor('listen').map(c => ({ k: 'listen', c }));
+  if (mode === 'read') return poolFor('read').map(c => ({ k: 'read', c }));
+  const items = [];
+  activeSkills().forEach(k => (mode === 'free' ? copyPool() : poolFor(k)).forEach(c => {
+    if (mode === 'free' || missFor(k, c) > 0) items.push({ k, c });
+  }));
+  return items;
+}
+function pickNext() {
+  let items = roundItems();
+  if (items.length > 1) items = items.filter(i => !(i.c === last && i.k === lastKind));
+  if (mode === 'weak') return weightedPick(items, i => missFor(i.k, i.c) + 0.1);
+  return weightedPick(items, i => {
+    const all = poolFor(i.k), newest = all[all.length - 1];
+    let w = 1 + 3 * missFor(i.k, i.c);
+    if (isLearnMode() && all.length > 2 && i.c === newest) w *= 2.5;   // lean on the newest character
+    return w;
+  });
+}
+function nextRound() {
+  clearTimeout(timer);
+  if (mode === 'copy' || mode === 'stats' || mode === 'games') { renderAll(); return; }
+  typed = ''; lastAction = '';
+  if (mode === 'read' && groupsOn()) { startGroupRound(); return; }
+  if (isLearnMode()) {
+    kind = KIND_OF_MODE[mode];
+    const fresh = poolFor(kind).find(c => !skillObj(kind).introduced.includes(c));
+    if (fresh) { cur = fresh; phase = 'intro'; renderAll(); playPattern(MORSE[cur]); return; }
+  }
+  if (!roundItems().length) { cur = null; phase = 'empty'; renderAll(); return; }
+  const it = pickNext();
+  cur = it.c; kind = it.k; last = cur; lastKind = kind; phase = 'input'; roundStart = Date.now() + (kind === 'listen' ? soundMs(cur) : 0);   // listening: time from the end of the sound
+  renderAll();
+  if (kind === 'listen' || (kind === 'read' && S.settings.readSound)) playPattern(MORSE[cur]);
+}
+function bump(c, ok, k) {
+  const o = k ? skillObj(k) : sk();
+  const st = o.stats[c] || (o.stats[c] = { a: 0, c: 0, r: [] });
+  st.a++; if (ok) st.c++;
+  st.r.push(ok ? 1 : 0); if (st.r.length > WINDOW) st.r.shift();
+  S.totals.attempts++; if (ok) S.totals.correct++;
+}
+function record(c, ok) {
+  bump(c, ok, kind);
+  logAttempt(kind, c, ok, ok ? '' : (kind === 'type' ? (REV[typed] || '?') : typed), Math.max(1, Date.now() - roundStart));
+  if (isLearnMode()) {
+    const k = sk();
+    k.window.push(ok ? 1 : 0); if (k.window.length > WINDOW) k.window.shift();
+    if (k.window.length >= WINDOW && sum(k.window) >= NEEDED) {
+      const track = KIND_OF_MODE[mode];
+      if (k.unlocked >= LETTER_ORDER.length && !k.lettersDone) { k.lettersDone = true; S.hist.done[track] = Date.now(); }
+      if (k.unlocked < seq().length) {
+        k.unlocked++; k.window = [];
+        S.hist.unlocks.push({ t: Date.now(), k: track, c: seq()[k.unlocked - 1] });
+        if (S.hist.unlocks.length > 200) S.hist.unlocks.shift();
+      }
+    }
+  }
+  save();
+}
+function submit() {
+  if (phase === 'intro') { sk().introduced.push(cur); save(); nextRound(); return; }
+  if (phase === 'wrong') { nextRound(); return; }
+  if (phase !== 'input' || !typed) return;
+  const ok = isRecv() ? typed === cur : typed === MORSE[cur];
+  if (isGroup()) recordGroup(cur, typed); else record(cur, ok);
+  if (ok) {
+    phase = 'right';
+    document.getElementById('live').textContent = 'Correct';
+    renderAll();
+    timer = setTimeout(nextRound, 380);
+  } else {
+    phase = 'wrong';
+    document.getElementById('live').textContent = isGroup() ? 'Incorrect. It was ' + cur.split('').join(' ') : 'Incorrect. ' + cur + ' is ' + words(MORSE[cur]);
+    renderAll();
+    replaySound();
+  }
+}
+function addSymbol(s) {
+  if (phase !== 'input' || typed.length >= MAX_SYMBOLS) return;
+  typed += s; lastAction = 'add'; keyBeep(s); renderStage();
+}
+function del() {
+  if (phase !== 'input' || !typed) return;
+  typed = typed.slice(0, -1); lastAction = 'del'; renderStage();
+}
+function setMode(m) {
+  if (m === 'free' && !copyUnlocked()) return;
+  if (m === 'copy' && !copyUnlocked()) return;
+  stopCopy(); stopGame();
+  mode = m; last = null;
+  if (m === 'copy') { copyView = 'setup'; copyResult = null; renderAll(); }
+  else if (m === 'stats' || m === 'games') { gameResult = null; renderAll(); }
+  else nextRound();
+}
+
+/* ---------- rendering ---------- */
+function renderAll() { renderTabs(); renderStage(); renderLevel(); renderProgress(); }
+
+function renderTabs() {
+  const tab = (m, label, dis, title) =>
+    `<button class="tab" data-action="mode" data-mode="${m}" aria-pressed="${mode === m}" ${dis ? 'disabled' : ''} ${title ? `title="${title}"` : ''}>${label}</button>`;
+  document.getElementById('tabs').innerHTML =
+    tab('learn', 'Type', false, 'See a letter and type its morse') +
+    tab('listen', 'Listen', false, 'Hear a letter in morse and type the letter') +
+    tab('read', 'Read', false, 'See the morse and type the letter') +
+    tab('weak', 'Weak letters', false) +
+    tab('free', 'Free practice', !copyUnlocked(), 'Unlocks when every letter is learned in Type, Listen or Read') +
+    tab('copy', 'Copy practice', !copyUnlocked(), 'Unlocks when every letter is learned in Type, Listen or Read') +
+    tab('games', 'Games', false, 'Quick timed challenges') +
+    tab('stats', 'Stats', false, 'Your practice history');
+  document.getElementById('lockNote').textContent = copyUnlocked() ? ''
+    : 'Free practice and Copy practice unlock once you have learned every letter, in Type, Listen or Read.';
+}
+
+function renderStage() {
+  const el = document.getElementById('stage');
+  if (mode === 'copy') { renderCopy(el); return; }
+  if (mode === 'stats') { renderStats(el); return; }
+  if (mode === 'games') { renderGames(el); return; }
+  if (isRecv() && phase !== 'empty') { listenStage(el); return; }
+  const dk = keyLabel(S.settings.dot), hk = keyLabel(S.settings.dash);
+  if (phase === 'empty') {
+    el.className = 'stage';
+    el.innerHTML = `<div class="empty"><h2>No weak letters yet</h2>
+      <p>Characters you get wrong will collect here. Keep practicing in Type, Listen or Read, then come back.</p>
+      <button class="btn primary" data-action="mode" data-mode="learn">Back to Type</button></div>`;
+    return;
+  }
+  const intro = phase === 'intro';
+  const shown = intro ? MORSE[cur] : typed;
+  el.className = 'stage' + (phase === 'right' ? ' right' : phase === 'wrong' ? ' wrong' : '');
+  const tapeCls = 'tape' + (phase === 'right' ? ' right' : phase === 'wrong' ? ' wrong' : '');
+  const caret = phase === 'input' ? '<span class="caret"></span>' : '';
+  let under = '';
+  if (phase === 'wrong') {
+    under = `<div class="reveal"><span>It was ${cur}:</span>${marks(MORSE[cur])}<span>${words(MORSE[cur])}</span></div>`;
+  } else if (intro) {
+    under = `<p class="note"><strong>New character.</strong> It is ${words(MORSE[cur])}. Play it a few times, then press ${EK()}.</p>`;
+  } else {
+    under = '<div class="reveal"></div>';
+  }
+  const off = phase !== 'input' ? 'disabled' : '';
+  const enterLabel = intro ? 'Got it' : phase === 'wrong' ? 'Next letter' : 'Check';
+  el.innerHTML = `
+    <div class="glyph" aria-label="Type the morse for ${cur}">${cur}</div>
+    <div class="${tapeCls}">${marks(shown, !intro && lastAction === 'add')}${caret}</div>
+    ${under}
+    <div class="keys">
+      <button class="keybtn" data-action="dot" ${off}><span class="dot"></span>Dot <kbd>${dk}</kbd></button>
+      <button class="keybtn" data-action="dash" ${off}><span class="dash"></span>Dash <kbd>${hk}</kbd></button>
+    </div>
+    <div class="actions">
+      <button class="btn" data-action="del" ${off}>Delete</button>
+      <button class="btn" data-action="play">Play answer</button>
+      <button class="btn primary" data-action="enter" ${phase === 'right' ? 'disabled' : ''}>${enterLabel}</button>
+    </div>
+    <p class="hint">${dk} is a dot, ${hk} is a dash. Backspace deletes. ${EK()} checks your answer.</p>`;
+}
+
+function renderLevel() {
+  const el = document.getElementById('level');
+  el.hidden = mode === 'copy' || mode === 'stats' || mode === 'games';
+  if (mode === 'copy' || mode === 'stats' || mode === 'games') return;
+  if (mode === 'weak' || mode === 'free') {
+    const ks = activeSkills(), names = { type: 'Typing', listen: 'Listening', read: 'Reading' };
+    const rows = ks.map(k => {
+      const list = mode === 'weak'
+        ? poolFor(k).filter(c => missFor(k, c) > 0).sort((a, b) => missFor(k, b) - missFor(k, a)).slice(0, 8)
+        : copyPool();
+      return `<div class="wk"><span class="wkname">${names[k]}</span><span class="pool">${list.length ? list.join(' ') : 'none right now'}</span></div>`;
+    }).join('');
+    const canChoose = true;
+    const cur2 = S.settings.skill;
+    const seg = canChoose ? '<div class="seg" style="margin:10px 0 4px">' + [['both', 'All'], ['type', 'Type'], ['listen', 'Listen'], ['read', 'Read']].map(([v, l]) =>
+      `<button class="segbtn" data-action="skill" data-v="${v}" aria-pressed="${cur2 === v}">${l}</button>`).join('') + '</div>' : '';
+    el.innerHTML = mode === 'weak'
+      ? `<h2 class="sec">Weak letters</h2>
+         <p class="sub">The characters you have missed most in your last 20 tries, from typing, listening and reading.</p>${rows}${seg}`
+      : `<h2 class="sec">Free practice</h2>
+         <p class="sub">Every character you have unlocked, picked at random. Jump between typing, listening and reading, or mix them all. Your progress grid still updates.</p>${rows}${seg}`;
+    return;
+  }
+  let extraCtl = '';
+  if (mode === 'read' && S.R.lettersDone) {
+    const grp = S.settings.readGroups;
+    const seg = '<div class="seg" style="margin:10px 0 4px">' + [['4', 'Groups of 4'], ['1', 'Single characters']].map(([v, l]) =>
+      `<button class="segbtn" data-action="rstage" data-v="${v}" aria-pressed="${(v === '4') === grp}">${l}</button>`).join('') + '</div>';
+    if (grp) {
+      const waiting = S.settings.numbers && S.R.unlocked < seq().length;
+      el.innerHTML = `<h2 class="sec">Reading groups of 4</h2>
+        <p class="sub">You have learned every letter by reading, so four characters now appear at once and play as one block. Each lights up as it sounds. Type all four, then press ${EK()}.</p>
+        <label class="check"><input type="checkbox" data-setting="groupNumbers" ${S.settings.groupNumbers ? 'checked' : ''}> Include numbers (0 to 9)</label>
+        ${seg}
+        ${waiting ? '<p class="sub">Numbers are still unlocking one at a time in single-character mode. Switch to Single characters to carry on with them.</p>' : ''}`;
+      return;
+    }
+    extraCtl = '<p class="sub" style="margin-top:14px">Groups of 4 are ready whenever you want them.</p>' + seg;
+  }
+  const p = pool(), total = seq().length, newest = p[p.length - 1];
+  const k = sk(), w = k.window;
+  const pips = Array.from({ length: WINDOW }, (_, i) =>
+    `<span class="pip ${i < w.length ? (w[i] ? 'ok' : 'miss') : ''}"></span>`).join('');
+  const poolHtml = p.map(c => c === newest && p.length < total ? `<b>${c}</b>` : c).join(' ');
+  let msg;
+  if (k.unlocked < total) {
+    msg = `Get ${NEEDED} of your next ${WINDOW} attempts right (90%) to unlock another character. You are at ${sum(w)} of ${w.length} so far.`;
+  } else if (k.lettersDone) {
+    msg = 'Every character is unlocked. Keep drilling here, or try Free practice or Copy practice.';
+  } else {
+    msg = `Last character unlocked. Get ${NEEDED} of ${WINDOW} right to finish. You are at ${sum(w)} of ${w.length} so far.`;
+  }
+  el.innerHTML = `<h2 class="sec">${{ listen: 'Listening to', read: 'Reading' }[mode] || 'Typing'} ${p.length} of ${total} characters</h2>
+    <div class="pool">${poolHtml}</div>
+    <div class="pips" aria-hidden="true">${pips}</div>
+    <p class="sub">${msg}${k.lettersDone && k.unlocked < total ? ' All letters done. Numbers are next.' : ''}</p>${extraCtl}`;
+}
+
+function renderProgress() {
+  const el = document.getElementById('progress');
+  el.hidden = mode === 'stats' || mode === 'games';
+  if (mode === 'stats' || mode === 'games') return;
+  const both = mode === 'weak' || mode === 'free';
+  const k0 = mode === 'read' ? 'read' : (mode === 'listen' || mode === 'copy') ? 'listen' : 'type';
+  const p = mode === 'copy' ? copyPool() : pool(), newest = p[p.length - 1];
+  const pT = mode === 'free' ? copyPool() : poolFor('type'), pL = mode === 'free' ? copyPool() : poolFor('listen'), pR = mode === 'free' ? copyPool() : poolFor('read');
+  const pctOf = (k, c) => { const st = skillObj(k).stats[c]; return st && st.r.length ? Math.round(sum(st.r) / st.r.length * 100) : null; };
+  const doneNow = both ? copyUnlocked() : sk().lettersDone;
+  const tiles = LETTER_ORDER.concat(NUMBER_ORDER).map(c => {
+    const unlocked = both ? (pT.includes(c) || pL.includes(c) || pR.includes(c)) : p.includes(c);
+    if (!unlocked) {
+      const off = NUMBER_ORDER.includes(c) && !S.settings.numbers;
+      const title = !NUMBER_ORDER.includes(c) ? 'Locked'
+        : !doneNow ? 'Numbers unlock after all 26 letters are learned'
+        : off ? 'Turn on numbers in Settings to start learning them' : 'Locked';
+      return `<div class="tile locked" title="${title}"><div class="c">${c}</div><div class="p"></div><div class="pct">${off && doneNow ? 'off' : 'locked'}</div></div>`;
+    }
+    let label, bar, title;
+    if (both) {
+      const a = pT.includes(c) ? pctOf('type', c) : null, b = pL.includes(c) ? pctOf('listen', c) : null, r = pR.includes(c) ? pctOf('read', c) : null;
+      const parts = []; if (a !== null) parts.push('T' + a); if (b !== null) parts.push('L' + b); if (r !== null) parts.push('R' + r);
+      label = parts.length ? parts.join(' ') : 'new';
+      const vals = [a, b, r].filter(v => v !== null);
+      bar = vals.length ? Math.min(...vals) : null;
+      title = `${c}: ${MORSE[c]}${a !== null ? ` | typing ${a}%` : ''}${b !== null ? ` | listening ${b}%` : ''}${r !== null ? ` | reading ${r}%` : ''}`;
+    } else {
+      const st = skillObj(k0).stats[c];
+      bar = pctOf(k0, c);
+      label = bar === null ? 'new' : bar + '%';
+      title = `${c}: ${MORSE[c]}${st ? ` | ${st.c} of ${st.a} correct overall` : ''}`;
+    }
+    const cls = bar === null ? '' : bar >= 90 ? '' : bar >= 70 ? ' mid' : ' low';
+    const isNew = isLearnMode() && c === newest && p.length < seq().length ? ' newest' : '';
+    return `<div class="tile${cls}${isNew}" title="${title}">
+      <div class="c">${c}</div><div class="p">${marks(MORSE[c])}</div>
+      <div class="pct${both ? ' sm' : ''}">${label}</div>
+      ${bar === null ? '' : `<div class="bar" style="width:${bar}%"></div>`}</div>`;
+  }).join('');
+  const t = S.totals, acc = t.attempts ? Math.round(t.correct / t.attempts * 100) : 0;
+  const what = both ? ': T for typing, L for listening, R for reading' : mode === 'read' ? ' when reading' : (mode === 'listen' || mode === 'copy' ? ' by ear' : ' when typing');
+  el.innerHTML = `<h2 class="sec">Your progress</h2>
+    <p class="sub">Each tile shows accuracy over that character's last 20 attempts${what}.</p>
+    <div class="grid${both ? ' wide' : ''}">${tiles}</div>
+    <p class="totals">${t.attempts} attempts so far, ${acc}% correct.</p>`;
+}
+
+function renderSettings() {
+  const s = S.settings;
+  const cap = (which, label) => `<div class="row"><span class="label">${label}</span>
+    <button class="btn keycap" data-action="rebind" data-which="${which}">${rebinding === which ? 'Press a key...' : keyLabel(s[which])}</button></div>`;
+  document.getElementById('settings').innerHTML = `
+    ${cap('dot', 'Dot key')}
+    ${cap('dash', 'Dash key')}
+    <div class="row"><span class="label">Enter key</span>
+      <button class="btn keycap" data-action="rebind" data-which="enter">${rebinding === 'enter' ? 'Press a key...' : EK()}</button>
+      <p class="help">${rebinding === 'enter' && rebindNote ? rebindNote : 'Checks your answer and moves on. Choose a key that is not a letter or number. Press Esc to cancel, or press Enter to go back to the default.'}</p></div>
+    <div class="row"><span class="label">Replay key</span>
+      <button class="btn keycap" data-action="rebind" data-which="replay">${rebinding === 'replay' ? 'Press a key...' : RK()}</button>
+      <p class="help">${rebinding === 'replay' && rebindNote ? rebindNote : s.replay === s.enter ? 'This is the same key as Enter, so it will not replay. Pick another key.' : 'Plays the sound again in Listen and Read modes, and replays a block in Copy practice when it waits for you. Choose a key that is not a letter or number.'}</p></div>
+    <div class="row"><span class="label">Listening speed</span>
+      <input id="sp-listen" type="range" min="10" max="40" step="1" value="${s.listenWpm}" data-speed="listenWpm" style="max-width:220px">
+      <output id="sv-listen">${s.listenWpm} wpm</output>
+      <p class="help">How fast each letter sounds in Listen and Read modes, new-letter intros and Play answer.</p></div>
+    <div class="row"><span class="label">Keypad</span>
+      <label class="check"><input type="checkbox" data-setting="keypad" ${padOn() ? 'checked' : ''}> Show an on-screen keypad in Listen, Read and Copy practice</label>
+      <p class="help">Useful on a phone or tablet. It is on by default for touch screens.</p></div>
+    <div class="row"><span class="label">Read mode</span>
+      <label class="check"><input type="checkbox" data-setting="readSound" ${s.readSound ? 'checked' : ''}> Play the sound as well as showing the morse</label>
+      <p class="help">Turn this off to read the pattern in silence. Play again still works.</p></div>
+    <div class="row"><span class="label">Sound</span>
+      <label class="check"><input type="checkbox" data-setting="sound" ${s.sound ? 'checked' : ''}> Beep when I press a key</label></div>
+    <div class="row"><span class="label">Numbers</span>
+      <label class="check"><input type="checkbox" data-setting="numbers" ${s.numbers ? 'checked' : ''}> Add numbers after the letters</label>
+      <p class="help">Digits unlock one at a time once all 26 letters are learned.</p></div>
+    <div class="row"><span class="label">Progress</span>
+      <button class="btn danger ${resetArmed ? 'armed' : ''}" data-action="reset">${resetArmed ? 'Click again to erase everything' : 'Reset progress'}</button></div>`;
+}
+
+/* ---------- input ---------- */
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (rebinding) {
+    e.preventDefault();
+    if (k === 'Escape') { rebinding = null; rebindNote = ''; renderSettings(); return; }
+    if (rebinding === 'enter' || rebinding === 'replay') {
+      const c = e.code, lk = k.toLowerCase(), other = rebinding === 'enter' ? 'replay' : 'enter';
+      const bad = /^(Key|Digit|Control|Alt|Meta|OS|Numpad\d)/.test(c) || ['Backspace', 'Tab', 'CapsLock'].includes(c)
+        || lk === S.settings.dot || lk === S.settings.dash;
+      if (bad) {
+        rebindNote = 'That key is already used for typing. Pick another, such as Space, Enter or a Shift key.';
+        renderSettings(); return;
+      }
+      if (c === S.settings[other]) {
+        if (rebinding === 'replay') {
+          rebindNote = 'That key is the Enter key. Pick another, or change the Enter key first.';
+          renderSettings(); return;
+        }
+        S.settings.replay = S.settings.enter;   // swap, so the two never share a key
+      }
+      S.settings[rebinding] = c; save();
+    } else {
+      if (k.length !== 1) return;
+      const other = rebinding === 'dot' ? 'dash' : 'dot';
+      const nk = k.toLowerCase();
+      if (nk !== S.settings[other] && e.code !== S.settings.enter) { S.settings[rebinding] = nk; save(); }
+    }
+    rebinding = null; rebindNote = ''; renderSettings(); renderStage();
+    return;
+  }
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+  if (mode === 'stats') return;
+  if (mode === 'games') { gameKey(e); return; }
+  if (mode === 'copy') { copyKey(e); return; }
+  if (isRecv() && phase !== 'empty') { listenKey(e); return; }
+  if (isEnterKey(e)) {
+    if (kbFocus(t) && (e.code === 'Enter' || e.code === 'Space')) return;   // let keyboard users press buttons
+    e.preventDefault(); submit(); return;
+  }
+  if (k === 'Backspace') { e.preventDefault(); del(); return; }
+  if (e.repeat) return;
+  const lk = k.toLowerCase();
+  if (lk === S.settings.dot) { e.preventDefault(); addSymbol('.'); }
+  else if (lk === S.settings.dash) { e.preventDefault(); addSymbol('-'); }
+});
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const a = el.dataset.action;
+  if (a === 'dot') addSymbol('.');
+  else if (a === 'dash') addSymbol('-');
+  else if (a === 'del') del();
+  else if (a === 'enter') submit();
+  else if (a === 'play') replaySound();
+  else if (a === 'rstage') { S.settings.readGroups = el.dataset.v === '4'; save(); last = null; nextRound(); }
+  else if (a === 'mode') setMode(el.dataset.mode);
+  else if (a === 'pad') padPress(el.dataset.ch);
+  else if (a === 'skill') { S.settings.skill = el.dataset.v; save(); last = null; nextRound(); }
+  else if (a.startsWith('st-')) statsAction(a, el.dataset);
+  else if (a.startsWith('g-')) gameAction(a, el.dataset);
+  else if (a.startsWith('c-')) copyAction(a, el.dataset);
+  else if (a === 'rebind') { rebinding = el.dataset.which; rebindNote = ''; renderSettings(); return; }
+  else if (a === 'reset') {
+    if (!resetArmed) {
+      resetArmed = true; renderSettings();
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { resetArmed = false; renderSettings(); }, 4000);
+      return;
+    }
+    resetArmed = false;
+    const keep = S.settings, keepHist = S.hist;
+    S = defaults(); S.settings = keep; S.hist = keepHist; S.hist.done = {};   // practice history survives a progress reset
+    store.del(KEY).then(save);
+    mode = 'learn'; last = null; renderSettings(); nextRound();
+    return;
+  }
+  if (el.blur) el.blur();   // keep Enter free for "check"
+});
+
+document.addEventListener('change', e => {
+  if (e.target.id === 'importFile') { readImportFile(e.target.files && e.target.files[0]); return; }
+  if (e.target.dataset && e.target.dataset.speed) { playPattern(MORSE.K); return; }
+  const name = e.target.dataset && e.target.dataset.setting;
+  if (!name) return;
+  S.settings[name] = e.target.checked;
+  save();
+  if (name === 'numbers') { last = null; nextRound(); }
+  else if (name === 'keypad') renderStage();
+  else if (name === 'groupNumbers') nextRound();
+  else if (name === 'gameNumbers' || name === 'gameUnlocked') renderStage();
+});
+
+/* ---------- listen mode ---------- */
+let groupTimers = [];
+function enterChar(ch) {
+  if (isGroup()) { if (typed.length < GROUP) typed += ch; }
+  else typed = ch;
+  renderStage();
+}
+function replaySound() {
+  if (!cur) return;
+  if (kind === 'listen' && phase === 'input') roundStart = Date.now() + soundMs(cur);
+  if (isGroup()) playGroup(cur); else playPattern(MORSE[cur]);
+}
+function playGroup(str) {
+  const c = ctx(); if (!c) return;
+  const wpm = Number(S.settings.listenWpm) || 15, tm = timing(wpm, wpm);
+  groupTimers.forEach(clearTimeout); groupTimers = [];
+  const lead = 0.1;
+  scheduleBlock(str, c.currentTime + lead, tm, c.destination);
+  let t = 0;
+  str.split('').forEach((ch, i) => {
+    const len = walk(ch, tm);
+    groupTimers.push(setTimeout(() => lightGroup(i, true), (lead + t) * 1000));
+    groupTimers.push(setTimeout(() => lightGroup(i, false), (lead + t + len) * 1000));
+    t += len + tm.cg;
+  });
+}
+function lightGroup(i, on) {
+  const el = document.querySelector(`.gc[data-i="${i}"]`);
+  if (el) el.classList.toggle('now', on);
+}
+function startGroupRound() {
+  groupTimers.forEach(clearTimeout); groupTimers = [];
+  const pool4 = groupPool();
+  let str = '';
+  for (let i = 0; i < GROUP; i++) str += weightedPick(pool4, c => 1 + 3 * missFor('read', c));
+  cur = str; kind = 'read'; lastKind = 'read'; last = null; phase = 'input'; roundStart = Date.now();
+  renderAll();
+  if (S.settings.readSound) replaySound();
+}
+function recordGroup(str, typedStr) {
+  const rt = (Date.now() - roundStart) / GROUP;
+  str.split('').forEach((c, i) => { bump(c, typedStr[i] === c, 'read'); logAttempt('read', c, typedStr[i] === c, typedStr[i] || '', rt); });
+  save();
+}
+function groupStageHTML(el) {
+  const shown = phase !== 'input';
+  const st = phase === 'right' ? ' right' : phase === 'wrong' ? ' wrong' : '';
+  el.className = 'stage' + st;
+  const chars = cur.split('');
+  const cells = chars.map((ch, i) =>
+    `<div class="gc" data-i="${i}">${marks(MORSE[ch])}${shown ? `<span class="cl">${ch}</span>` : ''}</div>`).join('');
+  const slots = chars.map((ch, i) => {
+    const t = typed[i] || '';
+    return shown ? `<span class="slot ${t === ch ? 'ok' : 'bad'}">${ch}</span>` : `<span class="slot">${t}</span>`;
+  }).join('');
+  let under = '<div class="reveal"></div>';
+  if (phase === 'wrong') {
+    const rb = chars.map((ch, i) => `<span class="cell ${typed[i] === ch ? 'ok' : 'bad'}"><b>${ch}</b><i>${typed[i] || '-'}</i></span>`).join('');
+    under = `<div class="reveal"><div class="rblock">${rb}</div><span>Top row is what it was. Bottom row is what you typed.</span></div>`;
+  }
+  const off = phase !== 'input' ? 'disabled' : '';
+  const hint = padOn() ? 'Four characters are shown and played. Tap the four you hear, then Check. Delete removes the last one.'
+    : `Type all four characters. Backspace deletes. ${RK()} plays them again. ${EK()} checks your answer.`;
+  el.innerHTML = `
+    <div class="slots" aria-label="Type the four characters">${slots}</div>
+    <div class="tape group${st}">${cells}</div>
+    ${under}
+    ${padOn() ? padHTML(phase !== 'input') : ''}
+    <div class="actions">
+      <button class="btn" data-action="del" ${off}>Delete</button>
+      <button class="btn" data-action="play">Play again</button>
+      <button class="btn primary" data-action="enter" ${phase === 'right' ? 'disabled' : ''}>${phase === 'wrong' ? 'Next group' : 'Check'}</button>
+    </div>
+    <p class="hint">${hint}</p>`;
+}
+function listenStage(el) {
+  if (isGroup()) { groupStageHTML(el); return; }
+  const read = kind === 'read';
+  const intro = phase === 'intro', shown = phase !== 'input';
+  const st = phase === 'right' ? ' right' : phase === 'wrong' ? ' wrong' : '';
+  el.className = 'stage' + st;
+  // Read: the morse pattern stays on the tape. Listen: the tape shows your answer.
+  const inside = (intro || read) ? marks(MORSE[cur])
+    : `<span class="heard">${typed}</span>${phase === 'input' ? '<span class="caret"></span>' : ''}`;
+  let under;
+  if (phase === 'wrong') {
+    under = `<div class="reveal"><span>You typed ${typed}. It was ${cur}:</span>${read ? '' : marks(MORSE[cur])}<span>${words(MORSE[cur])}</span></div>`;
+  } else if (intro) {
+    under = `<p class="note"><strong>New character.</strong> It is ${words(MORSE[cur])}. Play it a few times, then press ${EK()}.</p>`;
+  } else {
+    under = '<div class="reveal"></div>';
+  }
+  // Read shows what you typed in the big slot. Listen keeps the letter hidden until you answer.
+  const glyph = (read && phase === 'input') ? (typed || '?') : (shown ? cur : '?');
+  const ph = phase === 'input' && (!read || !typed);
+  const off = phase !== 'input' ? 'disabled' : '';
+  const enterLabel = intro ? 'Got it' : phase === 'wrong' ? 'Next letter' : 'Check';
+  const hint = intro ? ''
+    : padOn() ? (read ? 'Read the pattern, then tap the character it spells. Delete clears it, and Play again repeats the sound.'
+                      : 'Listen, then tap the character you heard. Delete clears it, and Play again repeats the sound.')
+    : (read ? `Read the pattern, then press the letter or number it spells. Backspace deletes. ${RK()} plays it again. ${EK()} checks your answer.`
+            : `Listen, then press the letter or number you heard. Backspace deletes. ${RK()} plays it again. ${EK()} checks your answer.`);
+  el.innerHTML = `
+    <div class="glyph${ph ? ' ph' : ''}" aria-label="${shown ? cur : read ? 'Read the morse and type the character' : 'Listen and type the character you hear'}">${glyph}</div>
+    <div class="tape${st}">${inside}</div>
+    ${under}
+    ${padOn() && !intro ? padHTML(phase !== 'input') : ''}
+    <div class="actions">
+      ${intro ? '' : `<button class="btn" data-action="del" ${off}>Delete</button>`}
+      <button class="btn" data-action="play">Play again</button>
+      <button class="btn primary" data-action="enter" ${phase === 'right' ? 'disabled' : ''}>${enterLabel}</button>
+    </div>
+    <p class="hint">${hint}</p>`;
+}
+function listenKey(e) {
+  const k = e.key, t = e.target;
+  if (isEnterKey(e)) {
+    if (kbFocus(t) && (e.code === 'Enter' || e.code === 'Space')) return;
+    e.preventDefault(); submit(); return;
+  }
+  if (k === 'Backspace') { e.preventDefault(); del(); return; }
+  if (e.code === S.settings.replay) { e.preventDefault(); if (cur && phase !== 'right') replaySound(); return; }
+  if (k === ' ') { e.preventDefault(); return; }
+  if (phase === 'input' && k.length === 1 && /[a-z0-9]/i.test(k)) { e.preventDefault(); enterChar(k.toUpperCase()); }
+}
+
+/* ---------- copy practice ---------- */
+const $ = id => document.getElementById(id);
+let copyView = 'setup';      // setup | run | result
+let run = null, copyResult = null;
+
+const fmt = sec => { sec = Math.ceil(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+const copyChars = () => copyPool().filter(c => !S.copy.off.includes(c));
+
+// Character speed sets how fast each letter sounds. Overall speed (Farnsworth) stretches the gaps.
+function timing(charWpm, effWpm) {
+  const u = 1.2 / charWpm;
+  if (effWpm >= charWpm) return { u, cg: 3 * u, wg: 7 * u };
+  const ta = (60 * charWpm - 37.2 * effWpm) / (charWpm * effWpm);
+  return { u, cg: 3 * ta / 19, wg: 7 * ta / 19 };
+}
+// Walks a block in seconds; calls cb(start, duration) for every beep. Returns total length.
+function walk(block, tm, cb) {
+  let t = 0;
+  for (let ci = 0; ci < block.length; ci++) {
+    const pat = MORSE[block[ci]];
+    for (let si = 0; si < pat.length; si++) {
+      const d = (pat[si] === '.' ? 1 : 3) * tm.u;
+      if (cb) cb(t, d);
+      t += d;
+      if (si < pat.length - 1) t += tm.u;
+    }
+    if (ci < block.length - 1) t += tm.cg;
+  }
+  return t;
+}
+function scheduleBlock(block, T, tm, dest) {
+  return T + walk(block, tm, (t, d) => beepAbs(T + t, d * 1000, dest));
+}
+function estimate() {
+  const cf = S.copy, sel = copyChars();
+  if (!sel.length) return 'Pick at least one character to send.';
+  const tm = timing(cf.charWpm, Math.min(cf.effWpm, cf.charWpm));
+  const avgU = sel.reduce((a, c) => a + MORSE[c].split('').reduce((x, s) => x + (s === '.' ? 1 : 3), 0) + MORSE[c].length - 1, 0) / sel.length;
+  const period = cf.size * avgU * tm.u + (cf.size - 1) * tm.cg + tm.wg;
+  const n = Math.max(1, Math.round(cf.minutes * 60 / period));
+  return `About ${n} blocks (${n * cf.size} characters) in ${cf.minutes} minute${cf.minutes > 1 ? 's' : ''} of sending.`;
+}
+
+function setupHTML() {
+  const cf = S.copy, p = copyPool();
+  const chips = p.map(c => `<button class="chip" data-action="c-toggle" data-ch="${c}" aria-pressed="${!cf.off.includes(c)}">${c}</button>`).join('');
+  const weakAny = p.some(c => missRate(c) > 0);
+  const seg = (action, items, isOn) => '<div class="seg">' + items.map(([v, label]) =>
+    `<button class="segbtn" data-action="${action}" data-v="${v}" aria-pressed="${isOn(v)}">${label}</button>`).join('') + '</div>';
+  return `
+    <h2 class="sec">Copy practice</h2>
+    <p class="sub">Listen to blocks of characters and type what you hear.</p>
+    <div class="sec" style="font-weight:700">Characters to send</div>
+    <div class="chips">${chips}</div>
+    <div class="minis">
+      <button class="btn small" data-action="c-all">All</button>
+      <button class="btn small" data-action="c-none">None</button>
+      <button class="btn small" data-action="c-weak" ${weakAny ? '' : 'disabled'}>Only my weak ones</button>
+    </div>
+    <div class="crow"><label class="lab" for="cs-size">Characters per block</label>
+      <input id="cs-size" type="range" min="1" max="10" step="1" value="${cf.size}" data-copy="size"><output id="cv-size"></output></div>
+    <div class="crow"><span class="lab">Length of sending</span>
+      ${seg('c-min', [[1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min'], [10, '10 min']], v => cf.minutes === +v)}<span></span></div>
+    <div class="crow"><label class="lab" for="cs-charWpm">Letter speed</label>
+      <input id="cs-charWpm" type="range" min="10" max="40" step="1" value="${cf.charWpm}" data-copy="charWpm"><output id="cv-charWpm"></output></div>
+    <div class="crow"><label class="lab" for="cs-effWpm">Overall speed</label>
+      <input id="cs-effWpm" type="range" min="5" max="${cf.charWpm}" step="1" value="${Math.min(cf.effWpm, cf.charWpm)}" data-copy="effWpm"><output id="cv-effWpm"></output></div>
+    <p class="sub" style="margin-top:-4px">Each letter sounds at the letter speed. Lower the overall speed to leave longer gaps between letters and blocks, which gives you time to write.</p>
+    <div class="crow"><span class="lab">How it is sent</span>
+      ${seg('c-deliv', [['cont', 'Keep sending'], ['paced', 'Wait for me after each block']], v => (v === 'paced') === cf.paced)}<span></span></div>
+    <p class="est" id="cEst"></p>
+    <div class="actions" style="justify-content:flex-start"><button class="btn primary" id="cStart" data-action="c-start">Start</button></div>`;
+}
+function syncCopyUI() {
+  const cf = S.copy;
+  if (cf.effWpm > cf.charWpm) cf.effWpm = cf.charWpm;
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set('cv-size', cf.size);
+  set('cv-charWpm', cf.charWpm + ' wpm');
+  set('cv-effWpm', cf.effWpm + ' wpm');
+  const eff = $('cs-effWpm'); if (eff) { eff.max = cf.charWpm; eff.value = cf.effWpm; }
+  set('cEst', estimate());
+  const st = $('cStart'); if (st) st.disabled = !copyChars().length;
+}
+
+function runHTML() {
+  const r = run;
+  let actions;
+  if (r.paced) {
+    const w = r.state === 'wait', lastBlock = r.idx >= r.blocks.length - 1;
+    actions = `<button class="btn danger" data-action="c-stop">Stop</button>
+      <button class="btn" data-action="c-del">Delete</button>
+      <button class="btn" data-action="c-replay" ${w ? '' : 'disabled'}>Replay block</button>
+      <button class="btn primary" data-action="c-enter" ${w ? '' : 'disabled'}>${lastBlock ? 'Finish and score' : 'Next block'}</button>`;
+  } else {
+    actions = `<button class="btn danger" data-action="c-stop">Stop</button>
+      <button class="btn" data-action="c-del">Delete</button>
+      <button class="btn primary" data-action="c-enter" ${r.ended ? '' : 'disabled'}>Finish and score</button>`;
+  }
+  const hint = padOn()
+    ? (r.paced ? 'Tap each character you hear. Delete removes the last one. When the block ends, tap Next block.' : 'Tap the characters you hear as they play. Delete removes the last one. Tap Finish and score once sending ends.')
+    : r.paced
+    ? `Type each character you hear (A to Z, 0 to 9). Backspace deletes. When the block ends, press ${EK()} for the next one.`
+    : `Type what you hear as it plays. Backspace deletes. Spaces are optional and ignored when scoring. Press ${EK()} to finish once sending ends.`;
+  return `<div class="runbar"><div class="runfill" id="runFill"></div></div>
+    <p class="runinfo" id="runInfo"></p>
+    <div class="sheet"><div class="typed" id="typed"></div></div>
+    <p class="hint">${hint}</p>
+    ${padOn() ? padHTML(false) : ''}
+    <div class="actions" style="justify-content:flex-start">${actions}</div>`;
+}
+function renderTyped() {
+  const el = $('typed'); if (!el || !run) return;
+  let html;
+  if (run.paced) {
+    html = `<span class="g">${run.typed.split(' ').pop()}</span>`;
+  } else {
+    const chars = run.typed.replace(/ /g, '').split(''), size = run.cfg.size, groups = [];
+    for (let i = 0; i < chars.length; i += size) groups.push(chars.slice(i, i + size).join(''));
+    html = groups.map(g => `<span class="g">${g}</span>`).join('');
+  }
+  el.innerHTML = html + '<span class="caret"></span>';
+  el.parentElement.scrollTop = el.parentElement.scrollHeight;
+}
+function updateRunInfo() {
+  if (!run) return;
+  const info = $('runInfo'), fill = $('runFill'); if (!info || !fill) return;
+  const now = ac.currentTime, n = run.blocks.length;
+  if (run.paced) {
+    info.textContent = run.state === 'play' ? `Block ${run.idx + 1} of ${n}: listen...` : `Block ${run.idx + 1} of ${n}: type it, then press ${EK()}`;
+    fill.style.width = ((run.idx + (run.state === 'wait' ? 1 : 0)) / n * 100) + '%';
+  } else if (now < run.T0) {
+    info.textContent = 'Get ready...'; fill.style.width = '0%';
+  } else if (run.ended) {
+    info.textContent = `Sending finished. Finish your last characters, then press ${EK()}.`; fill.style.width = '100%';
+  } else {
+    info.textContent = 'Time left ' + fmt(run.endT - now);
+    fill.style.width = Math.min(100, (now - run.T0) / (run.endT - run.T0) * 100) + '%';
+  }
+}
+
+function resultHTML() {
+  const R = copyResult;
+  const nBlocks = Math.ceil(R.sentN / R.size);
+  const blocks = Array.from({ length: nBlocks }, () => []);
+  let si = 0;
+  R.ops.forEach(o => {
+    blocks[Math.min(Math.floor(si / R.size), nBlocks - 1)].push(o);
+    if (o.s) si++;
+  });
+  const cell = o => o.s
+    ? `<span class="cell ${o.s === o.t ? 'ok' : 'bad'}"><b>${o.s}</b><i>${o.t || '-'}</i></span>`
+    : `<span class="cell extra"><b>+</b><i>${o.t}</i></span>`;
+  const pct = R.sentN ? Math.round(R.ok / R.sentN * 100) : 0;
+  return `<h2 class="sec">Copy results</h2>
+    <p class="rsum"><strong>${R.ok} of ${R.sentN}</strong> characters copied correctly (${pct}%).</p>
+    <p class="sub">${R.top ? 'Most missed: ' + R.top + '. ' : 'No misses. '}${R.extra ? R.extra + ' extra character' + (R.extra > 1 ? 's' : '') + ' typed.' : ''}</p>
+    <div class="rgrid">${blocks.map(b => `<div class="rblock">${b.map(cell).join('')}</div>`).join('')}</div>
+    <p class="hint">Top row is what was sent. Bottom row is what you typed. A dash means you missed it, a plus means an extra character.</p>
+    <div class="actions" style="justify-content:flex-start;margin-top:18px">
+      <button class="btn primary" data-action="c-again">Practice again</button>
+      <button class="btn" data-action="c-setup">Change settings</button>
+    </div>`;
+}
+function renderCopy(el) {
+  el.className = 'stage copy';
+  if (copyView === 'run' && run) { el.innerHTML = runHTML(); renderTyped(); updateRunInfo(); }
+  else if (copyView === 'result' && copyResult) { el.innerHTML = resultHTML(); }
+  else { copyView = 'setup'; el.innerHTML = setupHTML(); syncCopyUI(); }
+}
+
+/* engine */
+function startCopy() {
+  const chars = copyChars(); if (!chars.length) return;
+  stopCopy();
+  const cf = S.copy, c = ctx(); if (!c) return;
+  const tm = timing(cf.charWpm, Math.min(cf.effWpm, cf.charWpm));
+  const blocks = []; let cum = 0;
+  while (cum < cf.minutes * 60) {
+    let b = '';
+    for (let i = 0; i < cf.size; i++) b += chars[Math.floor(Math.random() * chars.length)];
+    blocks.push(b); cum += walk(b, tm) + tm.wg;
+  }
+  const master = c.createGain(); master.connect(c.destination);
+  const T0 = c.currentTime + 1.5;
+  run = { cfg: Object.assign({}, cf), tm, blocks, typed: '', state: 'play', idx: 0, sched: 0, master, T0,
+          starts: [], endT: 0, ended: false, paced: !!cf.paced, timers: [], tick: null };
+  if (!run.paced) {
+    let t = T0;
+    blocks.forEach(b => { run.starts.push(t); t += walk(b, tm) + tm.wg; });
+    run.endT = t - tm.wg;
+  }
+  copyView = 'run'; copyResult = null;
+  run.tick = setInterval(tick, 200);
+  if (run.paced) playPaced(0, T0); else { tick(); renderAll(); }
+}
+function playPaced(i, when) {
+  const r = run, c = ac;
+  r.idx = i; r.state = 'play';
+  const end = scheduleBlock(r.blocks[i], Math.max(when, c.currentTime + 0.05), r.tm, r.master);
+  r.timers.push(setTimeout(() => { if (run === r) { r.state = 'wait'; renderStage(); } }, (end - c.currentTime) * 1000 + 60));
+  renderStage();
+}
+function tick() {
+  if (!run) return;
+  if (Date.now() - lastInput < IDLE_GAP) ping();   // a running transmission counts as practice time
+  const now = ac.currentTime;
+  if (!run.paced) {
+    while (run.sched < run.blocks.length && run.starts[run.sched] < now + 3) {
+      scheduleBlock(run.blocks[run.sched], run.starts[run.sched], run.tm, run.master);
+      run.sched++;
+    }
+    if (!run.ended && now >= run.endT) { run.ended = true; renderStage(); return; }
+  }
+  updateRunInfo();
+}
+function stopCopy() {
+  if (!run) return;
+  clearInterval(run.tick);
+  run.timers.forEach(clearTimeout);
+  try { run.master.gain.value = 0; run.master.disconnect(); } catch (e) {}
+  run = null;
+}
+
+// Lines up what was typed with what was sent, so one missed letter doesn't spoil everything after it.
+function align(sent, typed) {
+  const n = sent.length, m = typed.length;
+  const d = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = 0; i <= n; i++) d[i][0] = i;
+  for (let j = 0; j <= m; j++) d[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (sent[i - 1] === typed[j - 1] ? 0 : 1));
+  }
+  const ops = []; let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (sent[i - 1] === typed[j - 1] ? 0 : 1)) { ops.push({ s: sent[i - 1], t: typed[j - 1] }); i--; j--; }
+    else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { ops.push({ s: sent[i - 1], t: '' }); i--; }
+    else { ops.push({ s: '', t: typed[j - 1] }); j--; }
+  }
+  return ops.reverse();
+}
+function finishCopy() {
+  const r = run;
+  const sent = r.blocks.join('').split(''), typed = r.typed.replace(/ /g, '').split('');
+  const size = r.cfg.size;
+  stopCopy();
+  const ops = align(sent, typed);
+  let ok = 0, extra = 0, wrongN = 0, missN = 0; const missed = {};
+  ops.forEach(o => {
+    if (!o.s) { extra++; return; }
+    const good = o.s === o.t;
+    if (good) ok++; else { missed[o.s] = (missed[o.s] || 0) + 1; if (o.t) wrongN++; else missN++; }
+    bump(o.s, good);
+    logAttempt('copy', o.s, good, good ? '' : o.t, null);
+  });
+  save();
+  const top = Object.entries(missed).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${c} (${n})`).join(', ');
+  S.hist.copy.push({ t: Date.now(), ok, n: sent.length, x: extra, w: wrongN, ms: missN, sz: size, mi: r.cfg.minutes,
+    cw: r.cfg.charWpm, ew: Math.min(r.cfg.effWpm, r.cfg.charWpm), p: r.paced ? 1 : 0, top });
+  if (S.hist.copy.length > 300) S.hist.copy.shift();
+  save();
+  copyResult = { ops, size, sentN: sent.length, ok, extra, top };
+  copyView = 'result';
+  renderAll();
+}
+function copyEnter() {
+  if (copyView !== 'run') { startCopy(); return; }
+  if (!run) return;
+  if (run.paced) {
+    if (run.state !== 'wait') return;
+    if (run.idx >= run.blocks.length - 1) finishCopy();
+    else { run.typed += ' '; playPaced(run.idx + 1, ac.currentTime + 0.5); }
+  } else if (run.ended) finishCopy();
+}
+function copyDel() {
+  if (run && run.typed && run.typed.slice(-1) !== ' ') { run.typed = run.typed.slice(0, -1); renderTyped(); }
+}
+function padPress(ch) {
+  if (mode === 'games') { gameAnswer(ch); return; }
+  if (mode === 'copy') { if (copyView === 'run' && run) { run.typed += ch; renderTyped(); } return; }
+  if (isRecv() && phase === 'input') enterChar(ch);
+}
+function copyKey(e) {
+  const k = e.key;
+  if (copyView !== 'run' || !run) {
+    if (isEnterKey(e)) { e.preventDefault(); copyEnter(); }
+    return;
+  }
+  if (isEnterKey(e)) { e.preventDefault(); copyEnter(); return; }
+  if (e.code === S.settings.replay && run.paced) { e.preventDefault(); if (run.state === 'wait') playPaced(run.idx, ac.currentTime + 0.1); return; }
+  if (k === 'Backspace') { e.preventDefault(); copyDel(); return; }
+  if (k === ' ') {
+    e.preventDefault();
+    if (!run.paced && run.typed && run.typed.slice(-1) !== ' ') { run.typed += ' '; renderTyped(); }
+    return;
+  }
+  if (k.length === 1 && /[a-z0-9]/i.test(k)) { e.preventDefault(); run.typed += k.toUpperCase(); renderTyped(); }
+}
+function copyAction(a, d) {
+  const cf = S.copy;
+  if (a === 'c-toggle') { const i = cf.off.indexOf(d.ch); if (i >= 0) cf.off.splice(i, 1); else cf.off.push(d.ch); }
+  else if (a === 'c-all') cf.off = [];
+  else if (a === 'c-none') cf.off = copyPool().slice();
+  else if (a === 'c-weak') { const weak = copyPool().filter(c => missRate(c) > 0); if (weak.length) cf.off = copyPool().filter(c => !weak.includes(c)); }
+  else if (a === 'c-min') cf.minutes = +d.v;
+  else if (a === 'c-deliv') cf.paced = d.v === 'paced';
+  else if (a === 'c-start' || a === 'c-again') { startCopy(); return; }
+  else if (a === 'c-enter') { copyEnter(); return; }
+  else if (a === 'c-del') { copyDel(); return; }
+  else if (a === 'c-stop') { stopCopy(); copyView = 'setup'; }
+  else if (a === 'c-setup') { copyView = 'setup'; copyResult = null; }
+  else if (a === 'c-replay') { if (run && run.paced && run.state === 'wait') playPaced(run.idx, ac.currentTime + 0.1); return; }
+  save(); renderAll();
+}
+document.addEventListener('input', e => {
+  const sp = e.target.dataset && e.target.dataset.speed;
+  if (sp) { S.settings[sp] = +e.target.value; $('sv-listen').textContent = e.target.value + ' wpm'; save(); return; }
+  const n = e.target.dataset && e.target.dataset.copy;
+  if (!n) return;
+  S.copy[n] = +e.target.value;
+  syncCopyUI();
+  save();
+});
+
+/* ---------- stats ---------- */
+const IDLE_GAP = 60 * 1000;        // a pause longer than this is not counted as practice time
+const SESSION_GAP = 5 * 60 * 1000; // a break longer than this starts a new session
+let lastInput = Date.now(), saveT = null;
+let statSkill = 'all', statNote = '', pendingImport = null, clearArmed = false, clearTimer = null;
+const MODE_NAMES = { learn: 'Type', listen: 'Listen', read: 'Read', weak: 'Weak letters', free: 'Free practice', copy: 'Copy practice', games: 'Games' };
+const pad2 = n => String(n).padStart(2, '0');
+const localDay = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+const dayRec = ts => { const k = localDay(ts); return S.hist.days[k] || (S.hist.days[k] = { a: 0, n: 0, c: 0 }); };
+const fmtDur = ms => {
+  if (ms < 60000) return Math.round(ms / 1000) + ' s';
+  const m = Math.round(ms / 60000);
+  return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+};
+const fmtWhen = ts => new Date(ts).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtDay = ts => new Date(ts).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+const pctStr = (c, n) => n ? Math.round(c / n * 100) + '%' : '-';
+function saveSoon() { if (!saveT) saveT = setTimeout(() => { saveT = null; save(); }, 3000); }
+
+// Called on every tap, key press and answer. Counts time only while you are active.
+function ping(fromUser) {
+  const now = Date.now(), h = S.hist;
+  if (fromUser) lastInput = now;
+  let ses = h.sessions[h.sessions.length - 1];
+  if (!ses || now - ses.e > SESSION_GAP) {
+    if (mode === 'stats') return;
+    ses = { s: now, e: now, a: 0, n: 0, c: 0, m: {} };
+    h.sessions.push(ses);
+    if (h.sessions.length > 400) h.sessions.shift();
+  } else {
+    const gap = now - ses.e;
+    if (mode !== 'stats' && gap <= IDLE_GAP) { ses.a += gap; dayRec(now).a += gap; }
+    ses.e = now;
+  }
+  saveSoon();
+}
+function logAttempt(skill, c, ok, ans, rt) {
+  ping();
+  const h = S.hist, ses = h.sessions[h.sessions.length - 1], day = dayRec(Date.now());
+  ensureQuests();
+  if (ok) {
+    addXP(1);
+    S.games.quests.list.forEach(q => {
+      if (q.done) return;
+      if (q.type === 'count') q.prog++;
+      else if (q.type === 'fast' && skill === 'listen' && rt && rt < q.thr) q.prog++;
+    });
+  }
+  checkQuests();
+  if (!ses) return;
+  ses.n++; day.n++;
+  if (ok) { ses.c++; day.c++; }
+  ses.m[mode] = (ses.m[mode] || 0) + 1;
+  if (ok && rt && rt > 0 && rt < 20000 && h.rt[skill]) {
+    const r = h.rt[skill][c] || (h.rt[skill][c] = { n: 0, t: 0 });
+    r.n++; r.t += rt;
+  }
+  if (!ok && ans && h.conf[skill]) {
+    const key = c + '>' + ans;
+    h.conf[skill][key] = (h.conf[skill][key] || 0) + 1;
+  }
+}
+['keydown', 'pointerdown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => ping(true), { passive: true }));
+
+function streaks() {
+  const days = S.hist.days, good = k => days[k] && days[k].a >= 60000;
+  let cur = 0; const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (!good(localDay(d))) d.setDate(d.getDate() - 1);
+  while (good(localDay(d))) { cur++; d.setDate(d.getDate() - 1); }
+  let best = 0, run = 0, prev = null;
+  Object.keys(days).filter(good).sort().forEach(k => {
+    const t = new Date(k + 'T12:00:00');
+    run = (prev && Math.round((t - prev) / 86400000) === 1) ? run + 1 : 1;
+    best = Math.max(best, run); prev = t;
+  });
+  return { cur, best };
+}
+function heatmapHTML() {
+  const goal = S.settings.goalMin * 60000, today = new Date(); today.setHours(12, 0, 0, 0);
+  const start = new Date(today); start.setDate(today.getDate() - ((today.getDay() + 6) % 7) - 7 * 11);
+  let cells = '';
+  for (let i = 0; i < 84; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (d > today) { cells += '<span class="hm future"></span>'; continue; }
+    const a = (S.hist.days[localDay(d)] || {}).a || 0;
+    const lvl = a < 60000 ? 0 : a < goal / 2 ? 1 : a < goal ? 2 : 3;
+    cells += `<span class="hm l${lvl}" title="${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}: ${a ? fmtDur(a) : 'no practice'}"></span>`;
+  }
+  return `<div class="heat" role="img" aria-label="Practice calendar for the last 12 weeks">${cells}</div>`;
+}
+function sparkHTML(vals) {
+  if (vals.length < 2) return '';
+  const W = 300, H = 70, y = v => (H - 4 - (v / 100) * (H - 8)).toFixed(1);
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1) * W).toFixed(1)},${y(v)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" class="spark" role="img" aria-label="Copy accuracy over time">
+    <line x1="0" x2="${W}" y1="${y(90)}" y2="${y(90)}" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <polyline fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/></svg>`;
+}
+function weakRows() {
+  const rows = [];
+  LETTER_ORDER.concat(NUMBER_ORDER).forEach(c => {
+    const per = {}; let total = 0, cnt = 0;
+    SKILLS.forEach(k => {
+      const st = skillObj(k).stats[c];
+      if (st && st.r.length >= 3) { per[k] = sum(st.r) / st.r.length; total += per[k]; cnt++; }
+    });
+    if (!cnt || total / cnt >= 0.9) return;
+    rows.push({ c, avg: total / cnt, per });
+  });
+  return rows.sort((a, b) => a.avg - b.avg).slice(0, 10);
+}
+function rtAvg(c) {
+  let n = 0, t = 0;
+  SKILLS.forEach(k => { const r = S.hist.rt[k][c]; if (r) { n += r.n; t += r.t; } });
+  return n >= 3 ? (t / n / 1000).toFixed(1) + ' s' : '-';
+}
+function rtRows() {
+  const skills = statSkill === 'all' ? SKILLS : [statSkill], m = {};
+  skills.forEach(k => Object.entries(S.hist.rt[k] || {}).forEach(([c, r]) => {
+    const o = m[c] || (m[c] = { n: 0, t: 0 }); o.n += r.n; o.t += r.t;
+  }));
+  return Object.entries(m).filter(([, o]) => o.n >= 3).map(([c, o]) => ({ c, avg: o.t / o.n, n: o.n })).sort((a, b) => b.avg - a.avg).slice(0, 8);
+}
+function confRows(skills) {
+  const m = {};
+  skills.forEach(k => Object.entries(S.hist.conf[k] || {}).forEach(([key, n]) => { m[key] = (m[key] || 0) + n; }));
+  return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 10);
+}
+const pairHTML = ([key, n]) => { const [a, b] = key.split('>'); return `<span class="pair">${a} <i>was answered as</i> ${b} <i>x${n}</i></span>`; };
+const segHTML = (action, items, isOn) => '<div class="seg" style="margin:8px 0">' + items.map(([v, l]) =>
+  `<button class="segbtn" data-action="${action}" data-v="${v}" aria-pressed="${isOn(v)}">${l}</button>`).join('') + '</div>';
+
+function backupJSON() {
+  return JSON.stringify({ app: 'morse-trainer', version: 1, exported: new Date().toISOString(), data: S }, null, 1);
+}
+function downloadBackup() {
+  try {
+    const blob = new Blob([backupJSON()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'morse-trainer-backup-' + localDay(Date.now()) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    statNote = 'Backup downloaded. If nothing happened, use Copy backup text instead.';
+  } catch (e) { statNote = 'Download is not available here. Use Copy backup text instead.'; }
+  renderStage();
+}
+function copyBackup() {
+  const text = backupJSON();
+  const done = ok => { statNote = ok ? 'Backup copied. Paste it somewhere safe, or into the Restore box on another device.' : 'Copying was blocked. Use Download backup instead.'; renderStage(); };
+  const fallback = () => {
+    try { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); done(ok); }
+    catch (e) { done(false); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), fallback);
+  else fallback();
+}
+function parseImport(text) {
+  try {
+    let d = JSON.parse(text);
+    if (d && d.data && typeof d.data === 'object') d = d.data;
+    if (!d || typeof d.unlocked !== 'number' || typeof d.settings !== 'object') throw new Error('bad');
+    pendingImport = d; statNote = '';
+  } catch (e) { pendingImport = null; statNote = 'That does not look like a Morse practice backup.'; }
+  renderStage();
+}
+function readImportFile(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => parseImport(String(r.result));
+  r.onerror = () => { statNote = 'Could not read that file.'; renderStage(); };
+  r.readAsText(file);
+}
+function statsAction(a, d) {
+  statNote = '';
+  if (a === 'st-skill') statSkill = d.v;
+  else if (a === 'st-goal') { S.settings.goalMin = +d.v; save(); }
+  else if (a === 'st-export') { downloadBackup(); return; }
+  else if (a === 'st-copy') { copyBackup(); return; }
+  else if (a === 'st-load') { const t = $('importText'); parseImport(t ? t.value : ''); return; }
+  else if (a === 'st-cancel') pendingImport = null;
+  else if (a === 'st-restore' && pendingImport) {
+    S = mergeSaved(pendingImport); pendingImport = null; save(); statNote = 'Backup restored.';
+    renderAll(); return;
+  }
+  else if (a === 'st-clear') {
+    if (!clearArmed) {
+      clearArmed = true; clearTimeout(clearTimer);
+      clearTimer = setTimeout(() => { clearArmed = false; if (mode === 'stats') renderStage(); }, 4000);
+    } else {
+      clearArmed = false; S.hist = defaults().hist; save(); statNote = 'Practice history cleared. Your progress is untouched.';
+    }
+  }
+  renderStage();
+}
+
+function renderStats(el) {
+  el.className = 'stage stats';
+  const h = S.hist, days = h.days, now = Date.now();
+  const totalMs = Object.values(days).reduce((a, d) => a + d.a, 0);
+  const sess = h.sessions.filter(x => x.a >= 5000 || x.n > 0);
+  const st = streaks();
+  const todayMs = (days[localDay(now)] || {}).a || 0, goalMs = S.settings.goalMin * 60000;
+  let weekMs = 0;
+  for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); weekMs += (days[localDay(d)] || {}).a || 0; }
+  const t = S.totals;
+
+  const cards = `<div class="cards">
+    <div class="card"><div class="v">${fmtDur(totalMs)}</div><div class="l">practice time</div></div>
+    <div class="card"><div class="v">${sess.length}</div><div class="l">sessions</div></div>
+    <div class="card"><div class="v">${t.attempts}</div><div class="l">characters answered, ${pctStr(t.correct, t.attempts)} right</div></div>
+    <div class="card"><div class="v">${st.cur} day${st.cur === 1 ? '' : 's'}</div><div class="l">current streak (best ${st.best})</div></div></div>`;
+
+  const goal = `<h2 class="sec">Today</h2>
+    <p class="sub" style="margin-bottom:0"><strong>${fmtDur(todayMs)}</strong> of your ${S.settings.goalMin} minute goal${todayMs >= goalMs ? '. Goal reached.' : '.'} This week: ${fmtDur(weekMs)}.</p>
+    <div class="gbar"><div class="gfill" style="width:${Math.min(100, todayMs / goalMs * 100)}%"></div></div>
+    <div class="sub" style="margin:6px 0 0">Daily goal</div>
+    ${segHTML('st-goal', [[5, '5 min'], [10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min']], v => S.settings.goalMin === +v)}
+    <p class="sub" style="margin:10px 0 2px">The last 12 weeks. Darker means more practice, and the darkest days reached your goal. A day counts towards your streak with at least a minute of practice.</p>
+    ${heatmapHTML()}`;
+
+  const rows = sess.slice(-10).reverse().map(x => {
+    const modes = Object.entries(x.m || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([m]) => MODE_NAMES[m] || m).join(', ');
+    return `<tr><td>${fmtWhen(x.s)}</td><td>${fmtDur(x.a)}</td><td>${x.n}</td><td>${pctStr(x.c, x.n)}</td><td>${modes || '-'}</td></tr>`;
+  }).join('');
+  const sessions = `<h2 class="sec">Recent sessions</h2>
+    <p class="sub">Time counts only while you are active. Pauses longer than a minute are left out, and a break of five minutes starts a new session.</p>
+    ${rows ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>When</th><th>Active time</th><th>Characters</th><th>Correct</th><th>Modes</th></tr></thead><tbody>${rows}</tbody></table></div>`
+           : '<p class="sub">No sessions recorded yet. Practice for a little while and they will appear here.</p>'}`;
+
+  const weak = weakRows();
+  const weakSec = `<h2 class="sec">Weak characters</h2>
+    <p class="sub">Characters under 90% over their last 20 attempts, averaged across typing (T), listening (L) and reading (R).</p>
+    ${weak.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Character</th><th>Overall</th><th>T</th><th>L</th><th>R</th><th>Avg time</th></tr></thead><tbody>` +
+      weak.map(r => `<tr><td class="ch">${r.c}</td><td>${Math.round(r.avg * 100)}%</td>${SKILLS.map(k => `<td>${r.per[k] === undefined ? '-' : Math.round(r.per[k] * 100) + '%'}</td>`).join('')}<td>${rtAvg(r.c)}</td></tr>`).join('') +
+      '</tbody></table></div>' : '<p class="sub">No weak characters right now.</p>'}`;
+
+  const filter = segHTML('st-skill', [['all', 'All'], ['type', 'Type'], ['listen', 'Listen'], ['read', 'Read']], v => statSkill === v);
+  const conf = confRows(statSkill === 'all' ? ['type', 'listen', 'read', 'copy'] : [statSkill]);
+  const rt = rtRows();
+  const insight = `<h2 class="sec">What you mix up</h2>
+    <p class="sub">The characters you confuse most often. Each pair shows the character that came up and what you answered instead.</p>
+    ${filter}
+    ${conf.length ? conf.map(pairHTML).join('') : '<p class="sub">No mix-ups recorded yet.</p>'}
+    <h2 class="sec" style="margin-top:24px">Slowest characters</h2>
+    <p class="sub">Average time to answer correctly. For listening it is measured from the moment the sound ends, so long characters are not penalised. Pauses over 20 seconds are ignored.</p>
+    ${rt.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Character</th><th>Average</th><th>Answers</th></tr></thead><tbody>${rt.map(r => `<tr><td class="ch">${r.c}</td><td>${(r.avg / 1000).toFixed(1)} s</td><td>${r.n}</td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="sub">Response times appear after a few correct answers per character.</p>'}`;
+
+  const cp = h.copy;
+  const good = cp.filter(x => x.n && x.ok / x.n >= 0.9);
+  const bestFast = good.slice().sort((a, b) => b.ew - a.ew || b.cw - a.cw)[0];
+  const lastFive = cp.slice(-5), avg5 = lastFive.length ? Math.round(lastFive.reduce((a, x) => a + x.ok / Math.max(1, x.n), 0) / lastFive.length * 100) : null;
+  const cpRows = cp.slice(-10).reverse().map(x => `<tr><td>${fmtWhen(x.t)}</td><td>${pctStr(x.ok, x.n)}</td><td>${x.ok}/${x.n}</td><td>${x.sz}</td><td>${x.cw} / ${x.ew}</td><td>${x.mi} min</td><td>${x.w}</td><td>${x.ms}</td><td>${x.x}</td></tr>`).join('');
+  const cconf = confRows(['copy']).slice(0, 6);
+  const copySec = `<h2 class="sec">Copy practice</h2>
+    ${cp.length ? `<div class="cards">
+      <div class="card"><div class="v">${cp.length}</div><div class="l">copy sessions</div></div>
+      <div class="card"><div class="v">${avg5}%</div><div class="l">average of your last ${lastFive.length}</div></div>
+      <div class="card"><div class="v">${Math.round(Math.max(...cp.map(x => x.ok / Math.max(1, x.n))) * 100)}%</div><div class="l">best score</div></div>
+      <div class="card"><div class="v">${bestFast ? bestFast.ew + ' wpm' : '-'}</div><div class="l">${bestFast ? 'fastest overall speed at 90%+ (letters at ' + bestFast.cw + ')' : 'fastest speed at 90%+'}</div></div></div>
+      <p class="sub" style="margin:14px 0 0">Accuracy over your last ${Math.min(30, cp.length)} sessions. The dashed line is 90%.</p>
+      ${sparkHTML(cp.slice(-30).map(x => Math.round(x.ok / Math.max(1, x.n) * 100)))}
+      <div class="tblwrap"><table class="tbl"><thead><tr><th>When</th><th>Score</th><th>Right</th><th>Block</th><th>Speed (letter / overall)</th><th>Length</th><th>Wrong</th><th>Missed</th><th>Extra</th></tr></thead><tbody>${cpRows}</tbody></table></div>
+      ${cconf.length ? '<p class="sub" style="margin:14px 0 6px">Most confused in Copy practice</p>' + cconf.map(pairHTML).join('') : ''}`
+      : '<p class="sub">No Copy practice results yet. Finish a session and your scores and speeds will be tracked here.</p>'}`;
+
+  const tracks = [['type', 'Type'], ['listen', 'Listen'], ['read', 'Read']].map(([k, label]) => {
+    const o = skillObj(k), tot = seq().length, un = Math.min(o.unlocked, tot);
+    const when = o.lettersDone ? (h.done[k] ? 'letters completed ' + fmtDay(h.done[k]) : 'letters completed') : '';
+    return `<tr><td>${label}</td><td>${un} of ${tot}</td><td><div class="tbar"><div class="tfill" style="width:${un / tot * 100}%"></div></div></td><td>${when}</td></tr>`;
+  }).join('');
+  const recent = h.unlocks.slice(-6).reverse().map(u => `${u.c} (${({ type: 'Type', listen: 'Listen', read: 'Read' })[u.k]}, ${fmtDay(u.t)})`).join(', ');
+  const tracksSec = `<h2 class="sec">Progress by track</h2>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Track</th><th>Characters unlocked</th><th></th><th></th></tr></thead><tbody>${tracks}</tbody></table></div>
+    ${recent ? `<p class="sub" style="margin-top:10px">Recent unlocks: ${recent}.</p>` : ''}`;
+
+  let pend = '';
+  if (pendingImport) {
+    const dd = pendingImport.hist && pendingImport.hist.days ? Object.values(pendingImport.hist.days).reduce((a, d) => a + (d.a || 0), 0) : 0;
+    pend = `<p class="note-line">Backup found: ${(pendingImport.totals && pendingImport.totals.attempts) || 0} characters answered${dd ? ' and ' + fmtDur(dd) + ' of practice' : ''}. Restoring replaces everything on this device.</p>
+      <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-action="st-restore">Restore this backup</button><button class="btn" data-action="st-cancel">Cancel</button></div>`;
+  }
+  const backup = `<h2 class="sec">Backup and restore</h2>
+    <p class="sub">Your progress and history are saved in this browser only. Download a backup to keep a copy, or to move to another phone or computer.</p>
+    <div class="actions" style="justify-content:flex-start"><button class="btn" data-action="st-export">Download backup</button><button class="btn" data-action="st-copy">Copy backup text</button></div>
+    <p class="sub" style="margin:16px 0 6px">Restore from a backup file</p>
+    <input type="file" id="importFile" accept=".json,application/json">
+    <p class="sub" style="margin:14px 0 6px">Or paste backup text</p>
+    <textarea class="paste" id="importText" rows="3" placeholder="Paste backup text here"></textarea>
+    <div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn" data-action="st-load">Check pasted text</button></div>
+    ${pend}
+    ${statNote ? `<p class="note-line">${statNote}</p>` : ''}
+    <div class="actions" style="justify-content:flex-start;margin-top:22px"><button class="btn danger ${clearArmed ? 'armed' : ''}" data-action="st-clear">${clearArmed ? 'Click again to clear history' : 'Clear practice history'}</button></div>
+    <p class="sub" style="margin-top:6px">This clears sessions, streaks and mix-ups, not your progress.</p>`;
+
+  el.innerHTML = `<h2 class="sec" style="font-size:1.4rem">Your stats</h2>${cards}
+    <div class="stsec">${goal}</div><div class="stsec">${sessions}</div><div class="stsec">${weakSec}</div>
+    <div class="stsec">${insight}</div><div class="stsec">${gamesStatsHTML()}</div><div class="stsec">${copySec}</div><div class="stsec">${tracksSec}</div><div class="stsec">${backup}</div>`;
+}
+
+/* ---------- games ---------- */
+const SPRINT_SEC = 60, LADDER_LIVES = 3, LADDER_START_MS = 3000, LADDER_MIN_MS = 600;
+const TITLES = ['Beginner', 'Operator', 'Signaller', 'Telegrapher', 'Key master', 'Ace', 'Legend'];
+let G = null, gameResult = null, toastQ = [], toastBusy = false;
+const xpFor = l => 100 * (l - 1) + 25 * (l - 1) * (l - 2);
+function levelInfo(xp) {
+  let l = 1; while (xpFor(l + 1) <= xp) l++;
+  return { l, into: xp - xpFor(l), need: xpFor(l + 1) - xpFor(l), title: TITLES[Math.min(TITLES.length - 1, Math.floor((l - 1) / 3))] };
+}
+const soundMs = c => { const w = Number(S.settings.listenWpm) || 15; return Math.round(50 + walk(c, timing(w, w)) * 1000); };
+function toast(msg) { toastQ.push(msg); if (!toastBusy) nextToast(); }
+function nextToast() {
+  const el = $('toast'), m = toastQ.shift();
+  if (!m || !el) { toastBusy = false; return; }
+  toastBusy = true; el.textContent = m; el.hidden = false;
+  setTimeout(() => { el.hidden = true; setTimeout(nextToast, 250); }, 2800);
+}
+function addXP(n) {
+  if (!n) return;
+  const g = S.games, before = levelInfo(g.xp).l;
+  g.xp += n;
+  const after = levelInfo(g.xp);
+  if (after.l > before) toast(`Level up! You are now level ${after.l}, ${after.title}.`);
+}
+
+/* daily quests */
+function hash32(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function genQuests(day) {
+  const rnd = mulberry(hash32(day)), g = S.games, pick = arr => arr[Math.floor(rnd() * arr.length)];
+  const sp = g.best.sprint ? Math.max(150, Math.round(g.best.sprint * 0.85 / 10) * 10) : 150;
+  const cb = Math.max(8, Math.round(g.best.combo * 0.9));
+  const ld = Math.max(8, Math.round(g.best.ladder * 0.9));
+  const a = pick([
+    { type: 'rounds', target: 3, xp: 40, text: 'Play 3 rounds in Games' },
+    { type: 'count', target: 60, xp: 40, text: 'Answer 60 characters correctly, in any mode' },
+    { type: 'time', target: 3, xp: 40, text: 'Practice for 3 minutes today' }]);
+  const b = pick([
+    { type: 'sprint', target: sp, xp: 60, text: `Score ${sp} or more in a Sprint` },
+    { type: 'combo', target: cb, xp: 60, text: `Reach a combo of ${cb} in a Sprint` },
+    { type: 'ladder', target: ld, xp: 60, text: `Reach rung ${ld} in the Speed ladder` }]);
+  const c = pick([
+    { type: 'fast', thr: 1000, target: 15, xp: 50, text: 'Answer 15 characters by ear in under 1 second' },
+    { type: 'fast', thr: 700, target: 8, xp: 60, text: 'Answer 8 characters by ear in under 0.7 seconds' }]);
+  return [a, b, c].map((q, i) => Object.assign({ id: i, prog: 0, done: false }, q));
+}
+function ensureQuests() {
+  const day = localDay(Date.now());
+  if (!S.games.quests || S.games.quests.day !== day) S.games.quests = { day, list: genQuests(day), bonus: false };
+}
+function questProg(q) {
+  if (q.type === 'time') return Math.floor(((S.hist.days[localDay(Date.now())] || {}).a || 0) / 60000);
+  return q.prog;
+}
+function checkQuests() {
+  const qs = S.games.quests; if (!qs) return;
+  let changed = false;
+  qs.list.forEach(q => {
+    if (!q.done && questProg(q) >= q.target) { q.done = true; addXP(q.xp); toast(`Quest complete: ${q.text}. +${q.xp} XP`); changed = true; }
+  });
+  if (changed && !qs.bonus && qs.list.every(q => q.done)) { qs.bonus = true; addXP(100); toast('All daily quests done! +100 XP'); }
+}
+function questEvent(type, val, how) {
+  ensureQuests();
+  S.games.quests.list.forEach(q => { if (!q.done && q.type === type) q.prog = how === 'max' ? Math.max(q.prog, val) : q.prog + val; });
+  checkQuests();
+}
+
+/* the games */
+function gamePool() {
+  let p = LETTER_ORDER.slice();
+  if (S.settings.gameUnlocked) p = copyPool().filter(c => LETTER_ORDER.includes(c));
+  if (S.settings.gameNumbers) p = p.concat(NUMBER_ORDER);
+  return p;
+}
+const multOf = combo => Math.min(5, 1 + Math.floor(combo / 5));
+const speedBonus = rt => rt <= 500 ? 10 : rt <= 800 ? 6 : rt <= 1200 ? 3 : rt <= 2000 ? 1 : 0;
+
+function stopGame() {
+  if (!G) return;
+  clearInterval(G.tick); clearTimeout(G.nextT); G.over = true; G = null;
+}
+function startGame(type) {
+  const pool = gamePool(); if (pool.length < 2) return;
+  if (!ctx()) return;
+  stopGame(); gameResult = null;
+  const now = Date.now();
+  G = { type, pool, wpm: Number(S.settings.listenWpm) || 15, state: 'ready', cur: null, last: null, fb: null,
+        score: 0, combo: 0, bestCombo: 0, n: 0, ok: 0, rts: [], per: {}, lives: LADDER_LIVES, rung: 0,
+        limit: LADDER_START_MS, limitAt: 0, t0: 0, startAt: now + 1500, endAt: now + 1500 + SPRINT_SEC * 1000,
+        xp0: S.games.xp, nextT: null, tick: null, over: false };
+  G.nextT = setTimeout(gameNext, 1500);
+  G.tick = setInterval(gameTick, 100);
+  renderStage();
+}
+function pickGameChar() {
+  let p = G.pool; if (p.length > 1) p = p.filter(c => c !== G.last);
+  return weightedPick(p, c => 1 + 3 * missFor('listen', c));
+}
+function gameNext() {
+  const g = G; if (!g || g.over) return;
+  const c = pickGameChar(), a = ctx(); if (!a) return;
+  const tm = timing(g.wpm, g.wpm), lead = 0.05;
+  g.cur = c; g.last = c; g.state = 'wait'; g.fb = null;
+  const dur = walk(c, tm);
+  scheduleBlock(c, a.currentTime + lead, tm, a.destination);
+  g.t0 = Date.now() + (lead + dur) * 1000;
+  g.limitAt = g.type === 'ladder' ? g.t0 + g.limit : 0;
+  renderStage();
+}
+function gameAnswer(ch) {
+  const g = G; if (!g || g.over || g.state !== 'wait') return;
+  ch = String(ch).toUpperCase();
+  const now = Date.now();
+  if (g.type === 'ladder' && now > g.limitAt) { gameMiss(true); return; }
+  const rt = Math.max(1, now - g.t0), ok = ch === g.cur;
+  if (!ok) { gameMiss(false, ch); return; }
+  bump(g.cur, true, 'listen'); logAttempt('listen', g.cur, true, '', rt);
+  g.n++; g.ok++; g.combo++; g.bestCombo = Math.max(g.bestCombo, g.combo); g.rts.push(rt);
+  const o = g.per[g.cur] || (g.per[g.cur] = { n: 0, t: 0 }); o.n++; o.t += rt;
+  let pts = 0;
+  if (g.type === 'sprint') { pts = Math.round((10 + speedBonus(rt)) * multOf(g.combo)); g.score += pts; }
+  else { g.rung++; g.score = g.rung; g.limit = Math.max(LADDER_MIN_MS, Math.round(g.limit * 0.92)); }
+  g.state = 'fb'; g.fb = { ok: true, rt, pts };
+  renderStage();
+  g.nextT = setTimeout(gameNext, 150);
+}
+function gameMiss(timeout, ans) {
+  const g = G;
+  bump(g.cur, false, 'listen'); logAttempt('listen', g.cur, false, ans || '', null);
+  g.n++; g.combo = 0; g.state = 'fb'; g.fb = { ok: false, timeout, ans };
+  if (g.type === 'ladder') g.lives--;
+  renderStage();
+  if (g.type === 'ladder' && g.lives <= 0) g.nextT = setTimeout(endGame, 1100);
+  else g.nextT = setTimeout(gameNext, 650);
+}
+function gameTick() {
+  const g = G; if (!g || g.over) return;
+  const now = Date.now();
+  if (now - lastInput < IDLE_GAP) ping();
+  if (g.type === 'sprint' && now >= g.endAt) { endGame(); return; }
+  if (g.type === 'ladder' && g.state === 'wait' && g.limitAt && now >= g.limitAt) { gameMiss(true); return; }
+  updateHud();
+}
+function updateHud() {
+  const g = G; if (!g) return;
+  const fill = $('gTimeFill'), tt = $('gTimeTxt'); if (!fill) return;
+  const now = Date.now();
+  if (g.type === 'sprint') {
+    const left = Math.max(0, g.endAt - now);
+    fill.style.width = Math.min(100, left / (SPRINT_SEC * 1000) * 100) + '%';
+    if (tt) tt.textContent = (now < g.startAt ? SPRINT_SEC : Math.ceil(left / 1000)) + ' s';
+  } else {
+    const rem = g.state === 'wait' && g.limitAt ? Math.min(g.limit, g.limitAt - now) : g.state === 'fb' ? 0 : g.limit;
+    fill.style.width = Math.max(0, rem / g.limit * 100) + '%';
+  }
+}
+function endGame() {
+  const g = G; if (!g || g.over) return;
+  clearInterval(g.tick); clearTimeout(g.nextT); g.over = true; G = null;
+  const sprint = g.type === 'sprint', gm = S.games, score = g.score;
+  const prev = sprint ? gm.best.sprint : gm.best.ladder;
+  const avg = g.rts.length ? g.rts.reduce((a, b) => a + b, 0) / g.rts.length : null;
+  const slow = Object.entries(g.per).filter(([, o]) => o.n >= 2).map(([c, o]) => [c, o.t / o.n]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  let newBest = false;
+  if (g.n >= 3) {    // very short rounds are not recorded
+    newBest = score > prev;
+    if (newBest) { if (sprint) gm.best.sprint = score; else gm.best.ladder = score; }
+    if (sprint && g.bestCombo > gm.best.combo) gm.best.combo = g.bestCombo;
+    gm.plays[g.type]++;
+    gm.log.push({ t: Date.now(), g: g.type, s: score, n: g.n, ok: g.ok, rt: avg ? Math.round(avg) : null });
+    if (gm.log.length > 60) gm.log.shift();
+    addXP(sprint ? Math.floor(score / 25) : g.rung);
+    if (newBest && prev > 0) { addXP(25); toast('New personal best! +25 XP'); }
+    questEvent('rounds', 1);
+    if (sprint) { questEvent('sprint', score, 'max'); questEvent('combo', g.bestCombo, 'max'); } else questEvent('ladder', g.rung, 'max');
+  }
+  gameResult = { type: g.type, score, n: g.n, ok: g.ok, avg, fastest: g.rts.length ? Math.min(...g.rts) : null,
+                 bestCombo: g.bestCombo, slow, newBest: newBest && prev > 0, first: newBest && prev === 0, xp: S.games.xp - g.xp0, recorded: g.n >= 3 };
+  save(); renderAll();
+}
+function gameKey(e) {
+  if (!G || G.over) return;
+  if (e.key === 'Escape') { quitGame(); return; }
+  if (e.key.length === 1 && /[a-z0-9]/i.test(e.key)) { e.preventDefault(); gameAnswer(e.key); }
+}
+function quitGame() { stopGame(); gameResult = null; renderStage(); }
+function gameAction(a, d) {
+  if (a === 'g-start') startGame(d.v);
+  else if (a === 'g-quit') quitGame();
+  else if (a === 'g-hub') { gameResult = null; renderStage(); }
+}
+
+/* game screens */
+function renderGames(el) {
+  el.className = 'stage games';
+  ensureQuests();
+  if (G && !G.over) { el.innerHTML = runGameHTML(); updateHud(); }
+  else if (gameResult) el.innerHTML = resultGameHTML();
+  else el.innerHTML = hubHTML();
+}
+function hubHTML() {
+  const g = S.games, li = levelInfo(g.xp), pool = gamePool(), off = pool.length < 2 ? 'disabled' : '';
+  const qs = g.quests.list.map(q => {
+    const pr = Math.min(questProg(q), q.target);
+    return `<li class="${q.done ? 'done' : ''}"><span class="qt">${q.done ? '&#10003; ' : ''}${q.text}</span><span class="qx">${q.done ? 'done' : pr + ' / ' + q.target + ', +' + q.xp + ' XP'}</span>
+      <div class="gbar"><div class="gfill" style="width:${pr / q.target * 100}%"></div></div></li>`;
+  }).join('');
+  return `
+    <h2 class="sec" style="font-size:1.4rem">Games</h2>
+    <p class="sub">Short rounds that train your reaction to what you hear. Each one plays a character, and you press its key as fast as you can. Nothing to press Enter for.</p>
+    <div class="lvl"><div><div class="lvlv">Level ${li.l}</div><div class="lvlt">${li.title}</div></div>
+      <div><div class="gbar"><div class="gfill" style="width:${li.into / li.need * 100}%"></div></div><div class="sub" style="margin:0">${li.into} of ${li.need} XP to level ${li.l + 1}</div></div></div>
+    <h2 class="sec" style="margin-top:22px">Daily quests</h2>
+    <p class="sub" style="margin-bottom:0">Fresh ones every day. Every correct answer anywhere in the trainer also earns 1 XP.</p>
+    <ul class="qs">${qs}</ul>
+    <h2 class="sec" style="margin-top:22px">Pick a game</h2>
+    <div class="gcards">
+      <div class="gcard"><h3>Sprint</h3>
+        <p>${SPRINT_SEC} seconds. Quick answers score more, and every 5 right in a row raises your multiplier. A mistake costs you a moment and resets your combo.</p>
+        <p class="sub">Best: ${g.best.sprint} points. Best combo: ${g.best.combo}. Played ${g.plays.sprint}.</p>
+        <button class="btn primary" data-action="g-start" data-v="sprint" ${off}>Start Sprint</button></div>
+      <div class="gcard"><h3>Speed ladder</h3>
+        <p>Three lives. Each right answer shortens the time you get for the next one. Miss or run out of time and you lose a life. How high can you climb?</p>
+        <p class="sub">Best: rung ${g.best.ladder}. Played ${g.plays.ladder}.</p>
+        <button class="btn primary" data-action="g-start" data-v="ladder" ${off}>Start the ladder</button></div></div>
+    <div style="margin-top:16px;display:grid;gap:8px">
+      <label class="check"><input type="checkbox" data-setting="gameNumbers" ${S.settings.gameNumbers ? 'checked' : ''}> Include numbers (0 to 9)</label>
+      <label class="check"><input type="checkbox" data-setting="gameUnlocked" ${S.settings.gameUnlocked ? 'checked' : ''}> Only use letters I have unlocked in the trainer</label></div>
+    <p class="sub" style="margin-top:10px">Characters play at your listening speed (${S.settings.listenWpm} wpm), which you can change in Settings. ${pool.length < 2 ? 'Unlock at least two letters first, or untick the box above.' : ''}</p>`;
+}
+function runGameHTML() {
+  const g = G, sprint = g.type === 'sprint', fb = g.fb;
+  let glyph = '?', cls = 'ph', msg = g.state === 'ready' ? 'Get ready...' : 'Listen...';
+  if (g.state === 'fb' && fb) {
+    glyph = g.cur; cls = fb.ok ? 'ok' : 'bad';
+    msg = fb.ok ? `${(fb.rt / 1000).toFixed(2)} s${fb.pts ? ', +' + fb.pts : ''}` : fb.timeout ? 'Too slow' : `You pressed ${fb.ans}`;
+  }
+  const hearts = Array.from({ length: LADDER_LIVES }, (_, i) => `<span class="heart${i < g.lives ? '' : ' off'}">&#9829;</span>`).join('');
+  const hud = sprint
+    ? `<div class="gtime"><div class="gtimefill" id="gTimeFill"></div></div>
+       <div class="gstats"><span>Score <b>${g.score}</b></span><span>Combo <b>${g.combo}</b> <i>x${multOf(g.combo)}</i></span><span><b id="gTimeTxt"></b></span></div>`
+    : `<div class="gtime"><div class="gtimefill" id="gTimeFill"></div></div>
+       <div class="gstats"><span>Rung <b>${g.rung}</b></span><span aria-label="${g.lives} lives left">${hearts}</span><span>Time to answer <b>${(g.limit / 1000).toFixed(1)} s</b></span></div>`;
+  return `${hud}
+    <div class="gglyph ${cls}" aria-label="${g.state === 'fb' ? g.cur : 'Listen for the character'}">${glyph}</div>
+    <p class="gmsg">${msg}</p>
+    ${padOn() ? padHTML(false) : ''}
+    <div class="actions"><button class="btn danger" data-action="g-quit">Quit</button></div>
+    <p class="hint">Press the key for the character you hear. No Enter needed. Esc quits.</p>`;
+}
+function resultGameHTML() {
+  const r = gameResult, sprint = r.type === 'sprint';
+  const sec = ms => ms == null ? '-' : (ms / 1000).toFixed(2) + ' s';
+  const slow = r.slow.length ? `<p class="sub">Your slowest this round: ${r.slow.map(([c, ms]) => c + ' (' + sec(ms) + ')').join(', ')}.</p>` : '';
+  return `<h2 class="sec" style="font-size:1.4rem">${sprint ? 'Sprint' : 'Speed ladder'} finished</h2>
+    ${r.newBest ? '<p class="note-line" style="color:var(--green)">New personal best!</p>' : r.first ? '<p class="note-line" style="color:var(--green)">First score on the board.</p>' : ''}
+    <div class="cards">
+      <div class="card"><div class="v">${r.score}</div><div class="l">${sprint ? 'points' : 'rungs climbed'}</div></div>
+      <div class="card"><div class="v">${r.ok} / ${r.n}</div><div class="l">right, ${pctStr(r.ok, r.n)}</div></div>
+      <div class="card"><div class="v">${sec(r.avg)}</div><div class="l">average reaction</div></div>
+      <div class="card"><div class="v">${sec(r.fastest)}</div><div class="l">fastest</div></div>
+      ${sprint ? `<div class="card"><div class="v">${r.bestCombo}</div><div class="l">best combo</div></div>` : ''}</div>
+    ${slow}
+    <p class="sub">${r.recorded ? '+' + r.xp + ' XP this round, including answers and bonuses.' : 'That round was too short to be recorded.'} Reaction time is measured from the end of the sound.</p>
+    <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-action="g-start" data-v="${r.type}">Play again</button><button class="btn" data-action="g-hub">Back to Games</button></div>`;
+}
+function trendHTML(vals, label) {
+  if (vals.length < 2) return '';
+  const W = 300, H = 70, lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo);
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1) * W).toFixed(1)},${(H - 6 - (v - lo) / span * (H - 12)).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" class="spark" role="img" aria-label="${label}"><polyline fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/></svg>`;
+}
+function gamesStatsHTML() {
+  const g = S.games, li = levelInfo(g.xp), log = g.log;
+  const rows = log.slice(-8).reverse().map(x => `<tr><td>${fmtWhen(x.t)}</td><td>${x.g === 'sprint' ? 'Sprint' : 'Speed ladder'}</td><td>${x.s}</td><td>${pctStr(x.ok, x.n)}</td><td>${x.rt ? (x.rt / 1000).toFixed(2) + ' s' : '-'}</td></tr>`).join('');
+  const rts = log.filter(x => x.rt).slice(-30).map(x => x.rt / 1000);
+  return `<h2 class="sec">Games</h2>
+    <div class="cards">
+      <div class="card"><div class="v">Level ${li.l}</div><div class="l">${li.title}, ${g.xp} XP in total</div></div>
+      <div class="card"><div class="v">${g.best.sprint}</div><div class="l">best Sprint, combo ${g.best.combo}</div></div>
+      <div class="card"><div class="v">${g.best.ladder}</div><div class="l">best ladder rung</div></div>
+      <div class="card"><div class="v">${g.plays.sprint + g.plays.ladder}</div><div class="l">rounds played</div></div></div>
+    ${rts.length > 1 ? `<p class="sub" style="margin:14px 0 0">Average reaction time in your last ${rts.length} rounds. A line going down means you are getting faster.</p>${trendHTML(rts, 'Average reaction time per round')}` : ''}
+    ${rows ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>When</th><th>Game</th><th>Score</th><th>Right</th><th>Avg reaction</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="sub" style="margin-top:12px">No rounds yet. Try a Sprint from the Games tab.</p>'}`;
+}
+
+/* ---------- start ---------- */
+(async function init() {
+  await load();
+  renderSettings();
+  nextRound();
+})();
+</script>
+</body>
+</html>
